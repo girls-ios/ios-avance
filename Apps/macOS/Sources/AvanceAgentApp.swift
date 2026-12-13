@@ -2,6 +2,7 @@ import AppKit
 import AvanceCore
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import LocalAuthentication
 import SwiftUI
 
 /// Agent macOS : une fenêtre principale (ouverte au lancement, icône dans le Dock)
@@ -9,6 +10,7 @@ import SwiftUI
 /// [E4] Aucun port réseau, aucun service XPC : la seule interface est cette UI.
 @main
 struct AvanceAgentApp: App {
+    @NSApplicationDelegateAdaptor(AgentAppDelegate.self) private var appDelegate
     @StateObject private var model = AgentModel()
     @StateObject private var log = EventLog.shared
 
@@ -143,6 +145,44 @@ struct PairingPanel: View {
     }
 }
 
+/// [D3] Red team J3, issue #7 : quitter l'agent (menu, ⌘Q, Dock) coupe la protection,
+/// donc on exige l'authentification du Mac (mot de passe ou Touch ID), comme pour la pause.
+/// Exception : déconnexion ou extinction, où la session se ferme de toute façon.
+/// Limite assumée (D3/E4) : un processus de l'utilisateur peut toujours faire `kill -9` ;
+/// le LaunchAgent (KeepAlive) relance alors l'agent et l'iPhone affiche « Mac injoignable » (#13).
+final class AgentAppDelegate: NSObject, NSApplicationDelegate {
+    private var quitAuthorized = false
+    private var sessionEnding = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.sessionEnding = true // déconnexion, redémarrage ou extinction
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitAuthorized || sessionEnding { return .terminateNow }
+        let context = LAContext()
+        context.evaluatePolicy(
+            .deviceOwnerAuthentication,
+            localizedReason: "quitter l'agent Avance (le Mac ne sera plus verrouillé automatiquement)"
+        ) { ok, _ in
+            DispatchQueue.main.async {
+                guard ok else {
+                    journal("Demande de fermeture de l'agent refusée : authentification non faite (D3)")
+                    return
+                }
+                journal("Agent quitté après authentification (D3)")
+                self.quitAuthorized = true
+                NSApp.terminate(nil)
+            }
+        }
+        return .terminateCancel
+    }
+}
+
 struct MenuContent: View {
     @EnvironmentObject private var model: AgentModel
     @Environment(\.openWindow) private var openWindow
@@ -159,7 +199,7 @@ struct MenuContent: View {
             Button("Pause 30 min (mot de passe)…") { model.pause() }
         }
         Divider()
-        Button("Quitter") { NSApp.terminate(nil) }
+        Button("Quitter (mot de passe)…") { NSApp.terminate(nil) } // [D3] #7 : voir AgentAppDelegate
             .keyboardShortcut("q")
     }
 }
