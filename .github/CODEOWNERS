@@ -1,5 +1,25 @@
-# À compléter avec les identifiants GitHub de l'équipe une fois le dépôt créé.
-# AvanceCore : architecte sécurité obligatoire (2 approbations exigées par la règle de branche).
-/AvanceCore/   @hajar-khettou
-# /Apps/iOS/     @dev-ios
-# /Apps/macOS/   @dev-macos
+# Propriétaires du code : GitHub demande automatiquement leur review sur chaque PR.
+# Dans ce fichier, la dernière règle qui correspond à un chemin l'emporte.
+#
+# Équipe :
+#   @atina92        Christina LOPES  (cheffe de projet)
+#   @Araanee        Rawane OUFFA     (architecte sécurité)
+#   @hajar-khettou  Hajar KHETTOU    (dev AvanceCore)
+#   @amilog123      Amina SERRANO    (dev iOS)
+#   Lyna MEDJEDOUB  (dev macOS) : pseudo GitHub à ajouter
+
+# Par défaut : la cheffe de projet.
+*              @atina92
+
+# AvanceCore (crypto, handshake, présence) : l'architecte sécurité doit approuver.
+/AvanceCore/   @Araanee @hajar-khettou
+
+# App iOS
+/Apps/iOS/     @amilog123
+
+# Agent macOS
+# TODO : ajouter le pseudo GitHub de Lyna MEDJEDOUB dès qu'elle aura accepté l'invitation.
+/Apps/macOS/   @atina92
+
+# Fichiers de CI et de règles du dépôt
+/.github/      @atina92 @Araanee
