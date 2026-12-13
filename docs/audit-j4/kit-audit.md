@@ -8,7 +8,7 @@ Une app iOS (`Avance`) et un agent macOS de barre de menus (`AvanceAgent`). L'iP
 
 **Notre argument central** : le pire cas acceptable est un verrouillage manqué ou en retard, **jamais un déverrouillage**. Aucun chemin de code ne doit ouvrir la session macOS. Toute faille qui contredit cela est Critique.
 
-Lire d'abord : [`README.md`](../../README.md) (structure, protocole en bref) puis [`docs/ecarts-architecture.md`](../ecarts-architecture.md) (écarts entre le dossier et le code).
+Lire d'abord : [`README.md`](../../README.md) (structure, protocole en bref), le **dossier sécurité** remis en zip avec ce kit (STRIDE, matrice menaces → tests, architecture et crypto J2, red team J3, tests matériel J3), puis [`docs/ecarts-architecture.md`](../ecarts-architecture.md) (écarts entre le dossier et le code).
 
 ## 2. Périmètre
 
@@ -20,7 +20,9 @@ Lire d'abord : [`README.md`](../../README.md) (structure, protocole en bref) pui
 | Le protocole BLE entre les deux appareils, à la séance encadrée | Ingénierie sociale contre les membres du groupe |
 | Le dossier sécurité : vous pouvez contester nos sévérités et nos limites | Déni de service par brouillage radio |
 
-Version auditée : étiquette **`audit-j4`** sur `main`, commit `<à compléter le jour de la remise>`.
+Version auditée : étiquette **`audit-j4`** = commit `8d634892` de `main` (13 décembre 2026).
+
+**Échéance : rapport d'audit rendu le 15 décembre 2026**, jour de la soutenance.
 
 ## 3. Obtenir et compiler le code
 
@@ -29,7 +31,7 @@ Il vous faut un Mac avec **Xcode 16 ou plus récent**, un iPhone avec Face ID (i
 ```sh
 git clone https://github.com/girls-ios/ios-avance.git
 cd ios-avance
-git checkout audit-j4
+git checkout audit-j4    # ou : git checkout 8d634892
 swift test --package-path AvanceCore   # 133 tests attendus, tous verts
 ```
 
@@ -46,7 +48,7 @@ Outils utiles, tous gratuits : Console.app (filtre `AvanceAgent`), LightBlue ou 
 
 ## 4. Séance encadrée sur nos appareils
 
-Une séance de 2 h sur notre iPhone et notre Mac, avec un membre de notre groupe présent, pour les attaques qui demandent un vrai couple appairé (éloignement, relais, rejeu radio, app tuée). Date à convenir : `<à compléter>`.
+Une séance d'environ 2 h, avant le 15 décembre, sur notre iPhone et notre Mac, avec un membre de notre groupe présent, pour les attaques qui demandent un vrai couple appairé (éloignement, relais, rejeu radio, app tuée). Date à convenir : `<à compléter>`.
 
 Vous pouvez aussi monter votre propre couple iPhone + Mac avec le §3, c'est même conseillé pour la lecture du code.
 
@@ -74,8 +76,8 @@ Constats déjà ouverts au moment de la remise (inutile de les redécouvrir, mai
 
 | Issue | ID | Constat | Statut |
 |---|---|---|---|
-| [#8](https://github.com/girls-ios/ios-avance/issues/8) | E7 | Grâce de 30 s au démarrage et après déverrouillage, au lieu de 15 s | `<à mettre à jour à la remise>` |
-| [#9](https://github.com/girls-ios/ios-avance/issues/9) | E7 | App Nap ou veille pourraient retarder le verrouillage | `<à mettre à jour à la remise>` |
+| [#8](https://github.com/girls-ios/ios-avance/issues/8) | E7 | Grâce de 30 s au démarrage et après déverrouillage, au lieu de 15 s | Ouverte à la remise |
+| [#9](https://github.com/girls-ios/ios-avance/issues/9) | E7 | App Nap ou veille pourraient retarder le verrouillage | Ouverte à la remise |
 
 Notre propre red team J3 a déjà trouvé et corrigé #6, #7, #12, #13 (PR 15). Les écarts entre dossier et code sont listés dans [`docs/ecarts-architecture.md`](../ecarts-architecture.md).
 
