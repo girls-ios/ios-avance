@@ -8,8 +8,9 @@
 #   @amilog123      Amina SERRANO    (dev iOS)
 #   Lyna MEDJEDOUB  (dev macOS) : pseudo GitHub à ajouter
 
-# Par défaut : la cheffe de projet.
-*              @atina92
+# Par défaut : la cheffe de projet, avec l'architecte sécurité en second
+# (une autrice ne peut pas approuver sa propre PR).
+*              @atina92 @Araanee
 
 # AvanceCore (crypto, handshake, présence) : l'architecte sécurité doit approuver.
 /AvanceCore/   @Araanee @hajar-khettou
@@ -19,7 +20,7 @@
 
 # Agent macOS
 # TODO : ajouter le pseudo GitHub de Lyna MEDJEDOUB dès qu'elle aura accepté l'invitation.
-/Apps/macOS/   @atina92
+/Apps/macOS/   @atina92 @Araanee
 
 # Fichiers de CI et de règles du dépôt
 /.github/      @atina92 @Araanee
