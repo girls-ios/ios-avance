@@ -9,7 +9,7 @@ Livrable obligatoire du projet : chaque usage d'IA a une entrée, et une personn
 | S47 (16 au 22 nov.) | [2026-S47.md](2026-S47.md) | Cadrage J1 et STRIDE, architecture J2, plans J3 à J5 |
 | S48 (23 au 29 nov.) | [2026-S48.md](2026-S48.md) | Code du MVP, débogage de l'appairage BLE, document d'explication BLE |
 | S49 (30 nov. au 6 déc.) | aucun | Aucun usage d'IA enregistré cette semaine (_à confirmer par l'équipe_) |
-| S50 (7 au 13 déc.) | [2026-S50.md](2026-S50.md) | Verrouillage D6, trame macState, import GitHub, point d'avancement, CODEOWNERS, red team J3, préparation de la soutenance |
+| S50 (7 au 13 déc.) | [2026-S50.md](2026-S50.md) | Verrouillage D6, trame macState, import GitHub, point d'avancement, CODEOWNERS, red team J3, kit d'audit J4, préparation de la soutenance |
 | S50 (7 au 13 déc.) | [2026-S50-tests.md](2026-S50-tests.md) | Tests unitaires du handshake, du canal et de la présence |
 
 Une semaine suivante a son propre fichier `AAAA-Sxx.md`. Une PR qui a servi d'une IA ajoute son entrée dans la même PR (voir le modèle de PR).
@@ -40,6 +40,8 @@ Proposition de répartition : chacune commente des entrées qu'elle n'a pas prod
 | 2026-S50.md | Red team #6 et #12 (LockGuard) | Rawane OUFFA |
 | 2026-S50.md | Red team #13 (MacWatch) | Rawane OUFFA |
 | 2026-S50.md | Red team #7 (Quitter) | Lyna MEDJEDOUB |
+| 2026-S50.md | Red team #8 et #9 (grâce de 15 s, App Nap) | Rawane OUFFA |
+| 2026-S50.md | Kit d'audit croisé J4 et grilles MASVS | Amina SERRANO |
 | 2026-S50.md | Import GitHub (PR 1) | Hajar KHETTOU |
 | 2026-S50.md | Point d'avancement et tests matériel | Hajar KHETTOU |
 | 2026-S50.md | Organisation GitHub et CODEOWNERS | Rawane OUFFA |
