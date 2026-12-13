@@ -37,6 +37,13 @@ final class AgentModel: ObservableObject {
     private var lockGuard = LockGuard()
     private var timer: Timer?
     private var qrTimer: Timer?
+    /// [D6] #9 : empêche App Nap de ralentir ou regrouper les timers de l'agent quand sa
+    /// fenêtre est cachée (défis toutes les 2 s, échéance de Doute). N'empêche pas la mise
+    /// en veille du Mac. À confirmer par le test matériel de l'issue #9.
+    private let appNapGuard = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+        reason: "Surveillance de présence de l'iPhone (verrouillage automatique)"
+    )
 
     init() {
         ble.onReady = { [weak self] in self?.connectionReady() }
