@@ -11,15 +11,11 @@ struct ContentView: View {
                 Section("État") {
                     Label(statusText, systemImage: statusIcon)
                         .foregroundStyle(statusColor)
-                    if let since = model.macLockedSince {
-                        let time = since.formatted(date: .omitted, time: .standard)
+                    if let mac = macProtectionView {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label(model.macLockConfirmed ? "Mac verrouillé" : "Mac probablement verrouillé",
-                                  systemImage: "lock.fill")
-                                .foregroundStyle(.orange)
-                            Text(model.macLockConfirmed
-                                 ? "Verrouillé depuis \(time), confirmé par le Mac. Disparaît quand le Mac est déverrouillé."
-                                 : "Lien perdu à \(time). Sans votre iPhone, le Mac se verrouille environ 15 s plus tard, sauf s'il était en pause.")
+                            Label(mac.title, systemImage: mac.icon)
+                                .foregroundStyle(mac.color)
+                            Text(mac.detail)
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -68,6 +64,26 @@ struct ContentView: View {
             } message: {
                 Text(model.errorMessage ?? "")
             }
+        }
+    }
+
+    /// [D3] #13 : jamais « verrouillé » sans annonce du Mac.
+    private var macProtectionView: (title: String, icon: String, color: Color, detail: String)? {
+        func time(_ t: TimeInterval) -> String {
+            Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .standard)
+        }
+        switch model.macProtection {
+        case .connected:
+            return nil
+        case .locked(let since):
+            return ("Mac verrouillé", "lock.fill", .green,
+                    "Verrouillé depuis \(time(since)), confirmé par le Mac. Disparaît quand le Mac est déverrouillé.")
+        case .lockExpected(let since):
+            return ("Mac en cours de verrouillage", "lock.rotation", .orange,
+                    "Lien perdu à \(time(since)) alors que le Mac était en Doute : il se verrouille seul dans les secondes qui suivent.")
+        case .unreachable(let since):
+            return ("Mac injoignable", "exclamationmark.triangle.fill", .red,
+                    "Lien coupé à \(time(since)) sans que le Mac ait commencé à se verrouiller. L'agent a peut-être été arrêté : vérifiez votre Mac.")
         }
     }
 

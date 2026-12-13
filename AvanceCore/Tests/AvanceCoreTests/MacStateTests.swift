@@ -3,7 +3,7 @@ import XCTest
 
 final class MacStateTests: XCTestCase {
     func testRoundTrip() throws {
-        for state in [MacLockState.locked, .unlocked] {
+        for state in [MacLockState.locked, .unlocked, .doubt] {
             XCTAssertEqual(state.plaintext.count, MacLockState.plaintextSize)
             XCTAssertEqual(try MacLockState(plaintext: state.plaintext), state)
         }
@@ -24,9 +24,9 @@ final class MacStateTests: XCTestCase {
 
     func testRejectsUnknownState() {
         var bytes = [UInt8](repeating: 0, count: 16)
-        bytes[0] = 2
+        bytes[0] = 3
         XCTAssertThrowsError(try MacLockState(plaintext: Data(bytes))) {
-            XCTAssertEqual($0 as? MacStateError, .unknownState(2))
+            XCTAssertEqual($0 as? MacStateError, .unknownState(3))
         }
     }
 

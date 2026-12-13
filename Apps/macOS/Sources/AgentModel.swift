@@ -33,6 +33,8 @@ final class AgentModel: ObservableObject {
     private var channel: SecureChannel?
     private var machine: PresenceMachine?
     private var tracker = ChallengeTracker()
+    /// [D6][E4] Relance le verrouillage tant qu'il ne prend pas, filtre les fausses notifications.
+    private var lockGuard = LockGuard()
     private var timer: Timer?
     private var qrTimer: Timer?
 
@@ -236,10 +238,12 @@ final class AgentModel: ObservableObject {
         timer = nil
         machine = nil
         presence = nil
+        lockGuard.reset()
     }
 
     private func tick() {
         let now = clock.now()
+        enforceLock(now: now)
         if tracker.expire(now: now) { record(.challengeMissed) }
 
         guard let channel, channel.isOpen else {
@@ -272,14 +276,47 @@ final class AgentModel: ObservableObject {
         self.machine = machine
         if presence != machine.state {
             journal("Présence : \(Self.describe(machine.state))")
+            announceDoubtChange(from: presence, to: machine.state)
             presence = machine.state
         }
         if mustLock {
             journal("Verrouillage du Mac")
             ScreenLocker.lock()
-            ScreenLocker.verifyLock { [weak self] in
-                self?.warnings.append("Le verrouillage n'a pas pris effet : verrouillez à la main (⌃⌘Q) et envoyez le journal (D6).")
-            }
+            lockGuard.lockRequested(now: clock.now())
+        }
+    }
+
+    /// [D3] #13 : prévient l'iPhone quand le Mac entre en Doute ou en sort. Lors d'un départ
+    /// normal, l'iPhone reçoit « doute » avant la coupure du lien ; un agent tué ne peut rien
+    /// envoyer, et l'iPhone affiche alors « Mac injoignable » au lieu de « verrouillé ».
+    private func announceDoubtChange(from old: PresenceState?, to new: PresenceState) {
+        guard !ScreenLocker.isSessionLocked() else { return }
+        switch (old, new) {
+        case (.present?, .doubt):
+            sendMacState(.doubt)
+        case (.doubt?, .present):
+            sendMacState(.unlocked)
+        default:
+            break
+        }
+    }
+
+    /// [D6] #6 : tant que la session n'a pas été vue verrouillée, on relance le verrouillage
+    /// à chaque tick (toutes les 3 s au plus), sans jamais abandonner, et on alerte une fois.
+    private func enforceLock(now: TimeInterval) {
+        let actions = lockGuard.observe(sessionLocked: ScreenLocker.isSessionLocked(), now: now)
+        if actions.contains(.relock) {
+            journal("Verrouillage non constaté : nouvelle tentative")
+            ScreenLocker.lock()
+        }
+        if actions.contains(.userUnlocked) {
+            journal("Session de nouveau ouverte par l'utilisateur (constaté au tick)")
+            record(.screenUnlockedByUser)
+            sendMacState(.unlocked)
+        }
+        if actions.contains(.alert) {
+            journal("Verrouillage toujours sans effet : alerte affichée (D6)")
+            warnings.append("Le verrouillage ne prend pas : l'agent réessaie toutes les 3 s. Verrouillez à la main (⌃⌘Q) et envoyez le journal (D6).")
         }
     }
 
@@ -290,14 +327,33 @@ final class AgentModel: ObservableObject {
         center.addObserver(
             forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
         ) { [weak self] _ in
-            self?.record(.screenUnlockedByUser)
-            self?.sendMacState(.unlocked)
+            // [E4] #12 : n'importe quel processus peut publier cette notification. On ne la
+            // croit que si la session est vraiment ouverte et a d'abord été vue verrouillée.
+            // Petit délai : laisser à macOS le temps de mettre à jour l'état de la session.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard let self else { return }
+                guard self.lockGuard.acceptUserUnlock(sessionLocked: ScreenLocker.isSessionLocked()) else {
+                    journal("Notification « session déverrouillée » ignorée : état réel incohérent (E4)")
+                    return
+                }
+                self.record(.screenUnlockedByUser)
+                self.sendMacState(.unlocked)
+            }
         }
         // Tout verrouillage, par l'agent, par ⌃⌘Q ou par inactivité.
         center.addObserver(
             forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
         ) { [weak self] _ in
-            self?.sendMacState(.locked)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard let self else { return }
+                // [E4] #12 : jamais « verrouillé » à l'iPhone si la session est en fait ouverte.
+                guard ScreenLocker.isSessionLocked() else {
+                    journal("Notification « session verrouillée » ignorée : la session est ouverte (E4)")
+                    return
+                }
+                _ = self.lockGuard.observe(sessionLocked: true, now: self.clock.now()) // confirme le verrouillage
+                self.sendMacState(.locked)
+            }
         }
     }
 
@@ -306,7 +362,13 @@ final class AgentModel: ObservableObject {
     private func sendMacState(_ state: MacLockState) {
         guard let channel, channel.isOpen, let frame = try? channel.seal(.macState, state.plaintext) else { return }
         ble.send(frame.encoded())
-        journal("État envoyé à l'iPhone : \(state == .locked ? "verrouillé" : "déverrouillé")")
+        let label: String
+        switch state {
+        case .locked: label = "verrouillé"
+        case .unlocked: label = "déverrouillé"
+        case .doubt: label = "doute"
+        }
+        journal("État envoyé à l'iPhone : \(label)")
     }
 
     // MARK: - Pause et désappairage locaux (mot de passe macOS)

@@ -3,10 +3,12 @@ import Foundation
 // État de la session macOS envoyé à l'iPhone (trame macState, chiffrée sur le canal).
 //
 // Le Mac l'envoie juste après chaque handshake réussi, puis à chaque verrouillage ou
-// déverrouillage de la session. C'est une information d'affichage pour l'iPhone :
+// déverrouillage de la session, et quand la machine de présence entre en Doute ou en sort
+// (red team J3, #13 : l'iPhone distingue ainsi un départ normal d'un agent tué). C'est une information d'affichage pour l'iPhone :
 // elle ne déclenche jamais rien côté Mac, et aucun chemin ne déverrouille le Mac [E2].
 //
-// Clair de 16 octets : octet 0 = état (0 déverrouillé, 1 verrouillé), octets 1..15 à zéro.
+// Clair de 16 octets : octet 0 = état (0 déverrouillé, 1 verrouillé, 2 en Doute),
+// octets 1..15 à zéro.
 // Toute autre valeur est rejetée [E6].
 
 public enum MacStateError: Error, Equatable, Sendable {
@@ -18,6 +20,8 @@ public enum MacStateError: Error, Equatable, Sendable {
 public enum MacLockState: UInt8, Equatable, Sendable {
     case unlocked = 0
     case locked = 1
+    /// Session ouverte, mais le Mac ne sent plus l'iPhone : verrouillage dans 10 s au plus.
+    case doubt = 2
 
     public static let plaintextSize = 16
 
