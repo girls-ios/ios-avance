@@ -7,8 +7,11 @@ import Foundation
 // Verrouillé ne sort que par un déverrouillage fait par l'utilisateur lui-même (mot de passe macOS).
 // L'agent ne déverrouille jamais [E2] : la machine n'a aucune sortie « déverrouiller ».
 //
-// Au démarrage et après un déverrouillage manuel, on part en Doute avec un délai plus long
-// (startupGrace) : le temps que le BLE se reconnecte et que le handshake se fasse.
+// Au lancement de l'agent, on part en Doute avec un délai plus long (startupGrace, 30 s) :
+// le temps que le BLE se connecte et que le handshake se fasse. Limite assumée.
+// Après un déverrouillage manuel, la grâce est courte (unlockGrace, 15 s) : l'utilisateur
+// est devant le Mac, et partir juste après ne doit pas ouvrir une fenêtre de 30 s
+// (red team J3, issue #8, menace E7).
 
 public struct PresenceConfig: Equatable, Sendable {
     public var challengeInterval: TimeInterval = 2
@@ -17,6 +20,8 @@ public struct PresenceConfig: Equatable, Sendable {
     public var doubtDuration: TimeInterval = 10
     public var successesToPresent = 3
     public var startupGrace: TimeInterval = 30
+    /// [E7] #8 : grâce après un déverrouillage manuel, alignée sur la fenêtre annoncée de 15 s.
+    public var unlockGrace: TimeInterval = 15
     /// Réponse reçue avec un RSSI plus faible que ce seuil = iPhone trop loin, compté comme manqué.
     public var minimumRSSI = -80
     /// Pause locale maximale [D1].
@@ -69,7 +74,7 @@ public struct PresenceMachine {
 
         switch (state, event) {
         case (.locked, .screenUnlockedByUser):
-            enterDoubt(lockAt: now + config.startupGrace)
+            enterDoubt(lockAt: now + config.unlockGrace)
         case (.locked, _), (.paused, .challengeAnswered), (.paused, .challengeMissed), (.paused, .tick):
             break
 
