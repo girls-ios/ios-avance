@@ -20,7 +20,7 @@ Lire d'abord : [`README.md`](../../README.md) (structure, protocole en bref), le
 | Le protocole BLE entre les deux appareils, à la séance encadrée | Ingénierie sociale contre les membres du groupe |
 | Le dossier sécurité : vous pouvez contester nos sévérités et nos limites | Déni de service par brouillage radio |
 
-Version auditée : étiquette **`audit-j4`** = commit `8d634892` de `main` (13 décembre 2026).
+Version auditée : étiquette **`audit-j4`** = commit `d79a4397` de `main` (13 décembre 2026).
 
 **Échéance : rapport d'audit rendu le 15 décembre 2026**, jour de la soutenance.
 
@@ -31,7 +31,7 @@ Il vous faut un Mac avec **Xcode 16 ou plus récent**, un iPhone avec Face ID (i
 ```sh
 git clone https://github.com/girls-ios/ios-avance.git
 cd ios-avance
-git checkout audit-j4    # ou : git checkout 8d634892
+git checkout audit-j4    # ou : git checkout d79a4397
 swift test --package-path AvanceCore   # 133 tests attendus, tous verts
 ```
 
@@ -72,14 +72,14 @@ Ces points sont connus et assumés, avec leur justification dans le dossier séc
 | D3 | **`kill -9` de l'agent** par un attaquant déjà dans la session : plus de verrouillage. « Quitter » exige l'authentification, le LaunchAgent relance l'agent, l'iPhone affiche « Mac injoignable ». | Alerte sur l'iPhone, relance automatique |
 | D6 | **API privée** `SACLockScreenImmediate` (chargée par `dlopen`) pour verrouiller : non documentée, peut changer avec macOS. Repli sur `pmset displaysleepnow`. | Vérification après coup et relance toutes les 3 s |
 
-Constats déjà ouverts au moment de la remise (inutile de les redécouvrir, mais vous pouvez vérifier le correctif) :
+Constats récents de notre red team (inutile de les redécouvrir, mais vous pouvez vérifier le correctif) :
 
 | Issue | ID | Constat | Statut |
 |---|---|---|---|
-| [#8](https://github.com/girls-ios/ios-avance/issues/8) | E7 | Grâce de 30 s au démarrage et après déverrouillage, au lieu de 15 s | Ouverte à la remise |
-| [#9](https://github.com/girls-ios/ios-avance/issues/9) | E7 | App Nap ou veille pourraient retarder le verrouillage | Ouverte à la remise |
+| [#8](https://github.com/girls-ios/ios-avance/issues/8) | E7 | Grâce de 30 s au démarrage et après déverrouillage, au lieu de 15 s | Corrigée (PR 16) : 15 s après déverrouillage, 30 s seulement au lancement de l'agent |
+| [#9](https://github.com/girls-ios/ios-avance/issues/9) | E7 | App Nap ou veille pourraient retarder le verrouillage | App Nap désactivé (PR 16) ; test matériel encore ouvert |
 
-Notre propre red team J3 a déjà trouvé et corrigé #6, #7, #12, #13 (PR 15). Les écarts entre dossier et code sont listés dans [`docs/ecarts-architecture.md`](../ecarts-architecture.md).
+Notre propre red team J3 a aussi trouvé et corrigé #6, #7, #12, #13 (PR 15). Les écarts entre dossier et code sont listés dans [`docs/ecarts-architecture.md`](../ecarts-architecture.md).
 
 ## 7. Remonter une faille
 
