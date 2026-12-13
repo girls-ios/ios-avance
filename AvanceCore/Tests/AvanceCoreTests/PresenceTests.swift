@@ -131,7 +131,36 @@ final class PresenceTests: XCTestCase {
         var m = PresenceMachine(now: 0)
         m.handle(.tick, now: 30)
         m.handle(.screenUnlockedByUser, now: 200)
-        XCTAssertEqual(m.state, .doubt(lockAt: 230), "retour en Doute avec la grâce de reconnexion")
+        XCTAssertEqual(m.state, .doubt(lockAt: 215), "retour en Doute avec la grâce courte de déverrouillage")
+    }
+
+    // [E7] #8 : déverrouiller puis partir aussitôt ne laisse pas plus de 15 s.
+    func testE7_unlockThenLeaveLocksWithin15s() {
+        let config = PresenceConfig.default
+        var m = PresenceMachine(now: 0)
+        m.handle(.tick, now: config.startupGrace)
+        XCTAssertEqual(m.state, .locked)
+        m.handle(.screenUnlockedByUser, now: 100)
+        var lockedAt: TimeInterval?
+        var t: TimeInterval = 100
+        while t <= 160, lockedAt == nil {
+            t += config.challengeInterval
+            if m.handle(.challengeMissed, now: t) { lockedAt = t }
+        }
+        XCTAssertNotNil(lockedAt)
+        XCTAssertLessThanOrEqual(lockedAt! - 100, 15 + config.challengeInterval)
+    }
+
+    // [E7] #8 : iPhone présent après le déverrouillage → retour à Présent avant l'échéance.
+    func testE7_unlockWithPhoneNearbyReturnsToPresent() {
+        let config = PresenceConfig.default
+        var m = PresenceMachine(now: 0)
+        m.handle(.tick, now: config.startupGrace)
+        m.handle(.screenUnlockedByUser, now: 100)
+        for i in 1...config.successesToPresent {
+            XCTAssertFalse(m.handle(.challengeAnswered(rssi: -50), now: 100 + TimeInterval(i) * config.challengeInterval))
+        }
+        XCTAssertEqual(m.state, .present)
     }
 
     func testUnlockEventOutsideLockedChangesNothing() {
