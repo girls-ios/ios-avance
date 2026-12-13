@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import os
+import UserNotifications
 
 /// Logique de l'app iOS : appairage, handshake, réponse aux défis, désappairage.
 /// Tout s'exécute sur la file principale (callbacks BLE et UI).
@@ -17,13 +18,9 @@ final class PhoneModel: ObservableObject {
     @Published private(set) var status: Status = .unpaired
     @Published private(set) var isPaired = false
     @Published private(set) var lastChallengeAt: Date?
-    /// Depuis quand le Mac est (probablement) verrouillé. Reste affiché jusqu'à ce que le Mac
-    /// annonce qu'il est déverrouillé, même après la reconnexion.
-    /// - Lien perdu pendant une session chiffrée : déduction locale (`macLockConfirmed` false).
-    ///   Sans iPhone, le Mac se verrouille ~15 s plus tard, sauf pause ou échec [D6].
-    /// - Trame macState reçue sur le canal : état annoncé par le Mac (`macLockConfirmed` true).
-    @Published private(set) var macLockedSince: Date?
-    @Published private(set) var macLockConfirmed = false
+    /// [D3] #13 : protection du Mac vue de l'iPhone (verrouillé, verrouillage attendu,
+    /// injoignable). Règles dans `MacWatch` (AvanceCore). Heures en secondes depuis 1970.
+    @Published private(set) var macProtection: MacProtection = .connected
     @Published private(set) var hardwareBacked = IdentityKeys.hasSecureEnclave
     @Published private(set) var isPairingPending = false
     @Published var errorMessage: String?
@@ -40,6 +37,7 @@ final class PhoneModel: ObservableObject {
     private var pendingPairing: (payload: PairingPayload, biometricKey: P256.Signing.PublicKey)?
     private var handshake: PhoneHandshake?
     private var channel: SecureChannel?
+    private var macWatch = MacWatch()
 
     init() {
         ble.onFrame = { [weak self] data in self?.receive(data) }
@@ -51,6 +49,8 @@ final class PhoneModel: ObservableObject {
             status = .waitingForMac
             ble.start()
         }
+        // [D3] Autorisation des notifications locales (alerte « Mac injoignable »).
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     // MARK: - Appairage
@@ -117,11 +117,18 @@ final class PhoneModel: ObservableObject {
     }
 
     private func centralChanged(_ connected: Bool) {
-        // Lien perdu pendant une session sécurisée : le Mac va se verrouiller.
-        if !connected, status == .secured, isPaired, macLockedSince == nil {
-            macLockedSince = Date()
-            macLockConfirmed = false
-            journal("Lien perdu avec le Mac : il est probablement verrouillé")
+        // [D3] #13 : lien perdu pendant une session sécurisée. Verrouillage attendu seulement
+        // si le Mac avait annoncé sa Doute ; sinon l'agent a peut-être disparu : alerte.
+        if !connected, status == .secured, isPaired {
+            let alert = macWatch.linkLost(now: Date().timeIntervalSince1970)
+            macProtection = macWatch.protection
+            switch macWatch.protection {
+            case .lockExpected: journal("Lien perdu après la Doute du Mac : verrouillage attendu")
+            case .locked: journal("Lien perdu, Mac déjà verrouillé")
+            case .unreachable: journal("Lien perdu sans Doute annoncée : Mac injoignable, protection peut-être coupée")
+            case .connected: break
+            }
+            if alert { notifyMacUnreachable() }
         }
         // Chaque connexion est une nouvelle session : on oublie l'ancien canal.
         channel?.close()
@@ -193,6 +200,8 @@ final class PhoneModel: ObservableObject {
             }
             channel = SecureChannel(keys: keys)
             status = .secured
+            macWatch.linkRestored()
+            macProtection = macWatch.protection
             journal("Handshake : réussi, canal chiffré ouvert")
         } catch {
             // Mauvais Mac ou attaque : pas de canal, donc aucune réponse aux défis [S2].
@@ -217,16 +226,25 @@ final class PhoneModel: ObservableObject {
     private func handleMacState(_ frame: Frame) {
         guard let channel, let plaintext = try? channel.open(frame),
               let state = try? MacLockState(plaintext: plaintext) else { return } // [T1][T2][E6]
+        let wasLocked: Bool
+        if case .locked = macWatch.protection { wasLocked = true } else { wasLocked = false }
+        macWatch.announced(state, now: Date().timeIntervalSince1970)
+        macProtection = macWatch.protection
         switch state {
-        case .locked:
-            if macLockedSince == nil { macLockedSince = Date() }
-            macLockConfirmed = true
-            journal("Mac : session verrouillée")
-        case .unlocked:
-            if macLockedSince != nil { journal("Mac : session déverrouillée") }
-            macLockedSince = nil
-            macLockConfirmed = false
+        case .locked: if !wasLocked { journal("Mac : session verrouillée") }
+        case .doubt: journal("Mac : en Doute, verrouillage dans 10 s si l'iPhone ne revient pas")
+        case .unlocked: if wasLocked { journal("Mac : session déverrouillée") }
         }
+    }
+
+    /// [D3] #13 : alerte locale, visible même app en arrière-plan.
+    private func notifyMacUnreachable() {
+        let content = UNMutableNotificationContent()
+        content.title = "Mac injoignable"
+        content.body = "Le lien est coupé sans que le Mac ait commencé à se verrouiller. L'agent a peut-être été arrêté : vérifiez votre Mac."
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: "mac-unreachable", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
     // MARK: - Désappairage (Face ID)
@@ -268,8 +286,8 @@ final class PhoneModel: ObservableObject {
             try? IdentityKeys.delete(account: Account.biometric)
             self.ble.stop()
             self.isPairingPending = false
-            self.macLockedSince = nil
-            self.macLockConfirmed = false
+            self.macWatch.reset()
+            self.macProtection = self.macWatch.protection
             journal("Désappairage : clés et Mac effacés")
             self.isPaired = false
             self.status = .unpaired
