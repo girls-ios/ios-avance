@@ -55,19 +55,8 @@ enum ScreenLocker {
         return (dict["CGSSessionScreenIsLocked"] as? Bool) ?? false
     }
 
-    /// [D6] Après un verrouillage, vérifie qu'il a vraiment pris. Sinon, seconde tentative,
-    /// puis `onFailure` pour alerter l'utilisateur si la session n'est toujours pas verrouillée.
-    static func verifyLock(after delay: TimeInterval = 3, onFailure: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard !isSessionLocked() else { return }
-            log.error("verrouillage non effectif, seconde tentative")
-            journal("Verrouillage non constaté après \(Int(delay)) s, seconde tentative")
-            _ = lockScreenImmediate()
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                if !isSessionLocked() { onFailure() }
-            }
-        }
-    }
+    // [D6] La vérification après coup et les nouvelles tentatives sont dans AgentModel.enforceLock,
+    // pilotées par LockGuard (AvanceCore) : plus de limite à deux essais (#6).
 
     // MARK: - Contrôles au démarrage
 
