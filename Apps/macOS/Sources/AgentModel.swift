@@ -276,12 +276,28 @@ final class AgentModel: ObservableObject {
         self.machine = machine
         if presence != machine.state {
             journal("Présence : \(Self.describe(machine.state))")
+            announceDoubtChange(from: presence, to: machine.state)
             presence = machine.state
         }
         if mustLock {
             journal("Verrouillage du Mac")
             ScreenLocker.lock()
             lockGuard.lockRequested(now: clock.now())
+        }
+    }
+
+    /// [D3] #13 : prévient l'iPhone quand le Mac entre en Doute ou en sort. Lors d'un départ
+    /// normal, l'iPhone reçoit « doute » avant la coupure du lien ; un agent tué ne peut rien
+    /// envoyer, et l'iPhone affiche alors « Mac injoignable » au lieu de « verrouillé ».
+    private func announceDoubtChange(from old: PresenceState?, to new: PresenceState) {
+        guard !ScreenLocker.isSessionLocked() else { return }
+        switch (old, new) {
+        case (.present?, .doubt):
+            sendMacState(.doubt)
+        case (.doubt?, .present):
+            sendMacState(.unlocked)
+        default:
+            break
         }
     }
 
@@ -346,7 +362,13 @@ final class AgentModel: ObservableObject {
     private func sendMacState(_ state: MacLockState) {
         guard let channel, channel.isOpen, let frame = try? channel.seal(.macState, state.plaintext) else { return }
         ble.send(frame.encoded())
-        journal("État envoyé à l'iPhone : \(state == .locked ? "verrouillé" : "déverrouillé")")
+        let label: String
+        switch state {
+        case .locked: label = "verrouillé"
+        case .unlocked: label = "déverrouillé"
+        case .doubt: label = "doute"
+        }
+        journal("État envoyé à l'iPhone : \(label)")
     }
 
     // MARK: - Pause et désappairage locaux (mot de passe macOS)
