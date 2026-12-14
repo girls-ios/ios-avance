@@ -29,6 +29,17 @@ struct ContentView: View {
                     }
                 }
 
+                if let code = model.pairingCode {
+                    // [S4] #25 : le Mac n'enregistre l'iPhone qu'après comparaison de ce code.
+                    Section("Code d'appairage") {
+                        Text(code)
+                            .font(.system(size: 40, weight: .semibold, design: .monospaced))
+                            .frame(maxWidth: .infinity)
+                        Text("Vérifiez que le Mac affiche le même code, puis confirmez sur le Mac.")
+                        Button("C'est fait") { model.pairingCode = nil }
+                    }
+                }
+
                 Section {
                     if model.isPaired {
                         Button("Désappairer (Face ID)", role: .destructive) { model.unpair() }
