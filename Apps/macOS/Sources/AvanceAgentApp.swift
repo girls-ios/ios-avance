@@ -48,6 +48,11 @@ extension AgentModel {
         return "iPhone hors de portée"
     }
 
+    var isPausedNow: Bool {
+        if case .paused = presence { return true }
+        return false
+    }
+
     var menuIcon: String {
         switch presence {
         case .present: return "lock.shield"
@@ -96,11 +101,26 @@ struct MainView: View {
 
                     if model.isPaired {
                         HStack(spacing: 12) {
-                            Button { model.pause() } label: {
-                                Label("Pause 30 min…", systemImage: "pause.circle")
-                                    .frame(maxWidth: .infinity)
+                            if model.isPausedNow {
+                                // Reprendre = sens sûr : pas de mot de passe.
+                                Button { model.resumeProtection() } label: {
+                                    Label("Arrêter la pause", systemImage: "play.circle.fill")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(MacPillButtonStyle(color: .green, filled: true))
+                            } else {
+                                Menu {
+                                    ForEach(AgentModel.pauseChoices, id: \.self) { minutes in
+                                        Button("\(minutes) minutes") { model.pause(minutes: minutes) }
+                                    }
+                                } label: {
+                                    Label("Pause…", systemImage: "pause.circle")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .menuStyle(.button)
+                                .menuIndicator(.hidden)
+                                .buttonStyle(MacPillButtonStyle(color: .white, filled: false))
                             }
-                            .buttonStyle(MacPillButtonStyle(color: .white, filled: false))
 
                             Button { model.unpairLocally() } label: {
                                 Label("Désappairer l'iPhone…", systemImage: "iphone.slash")
@@ -153,18 +173,27 @@ private struct StatusHeader: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(width: 76, height: 76)
                         .shadow(color: model.stateColor.opacity(0.6), radius: 18)
-                    Image(systemName: model.menuIcon)
+                    Image(systemName: model.isPausedNow ? "play.fill" : model.menuIcon)
                         .font(.system(size: 32, weight: .semibold))
                         .foregroundStyle(.white)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .frame(width: 110, height: 110)
+                .contentShape(Circle())
+                // En pause, le gros bouton rond arrête la pause (sens sûr, sans mot de passe).
+                .onTapGesture { if model.isPausedNow { model.resumeProtection() } }
+                .help(model.isPausedNow ? "Arrêter la pause" : "")
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.stateText)
                         .font(.system(.title2, design: .rounded).weight(.bold))
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
+                    if model.isPausedNow {
+                        Text("Cliquez sur le rond pour arrêter la pause.")
+                            .font(.footnote)
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
                     if model.isPaired {
                         Label(model.connectionText,
                               systemImage: model.isSecured ? "lock.shield" : "antenna.radiowaves.left.and.right")
@@ -559,7 +588,15 @@ struct MenuContent: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         if model.isPaired {
-            Button("Pause 30 min (mot de passe)…") { model.pause() }
+            if model.isPausedNow {
+                Button("Arrêter la pause") { model.resumeProtection() }
+            } else {
+                Menu("Pause (mot de passe)") {
+                    ForEach(AgentModel.pauseChoices, id: \.self) { minutes in
+                        Button("\(minutes) minutes…") { model.pause(minutes: minutes) }
+                    }
+                }
+            }
         }
         Divider()
         Button("Quitter (mot de passe)…") { NSApp.terminate(nil) } // [D3] #7 : voir AgentAppDelegate

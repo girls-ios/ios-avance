@@ -460,12 +460,24 @@ final class AgentModel: ObservableObject {
 
     // MARK: - Pause et désappairage locaux (mot de passe macOS)
 
+    /// Durées de pause proposées, en minutes. Jamais plus de 30 [D1] (la machine borne aussi).
+    static let pauseChoices = [5, 10, 15, 25, 30]
+
     /// [D1] Pause de 30 min au plus, après authentification de l'utilisateur du Mac.
-    func pause() {
-        authenticate(reason: "suspendre le verrouillage automatique pendant 30 minutes") { [weak self] in
+    func pause(minutes: Int = 30) {
+        let duration = min(TimeInterval(minutes) * 60, config.maxPause)
+        authenticate(reason: "suspendre le verrouillage automatique pendant \(minutes) minutes") { [weak self] in
             guard let self else { return }
-            self.record(.pause(self.config.maxPause))
+            journal("Pause demandée : \(minutes) min")
+            self.record(.pause(duration))
         }
+    }
+
+    /// Arrête la pause tout de suite. Sens sûr (la protection reprend) : pas d'authentification.
+    func resumeProtection() {
+        guard case .paused = presence else { return }
+        journal("Pause arrêtée par l'utilisateur : la protection reprend")
+        record(.resume)
     }
 
     func unpairLocally() {
