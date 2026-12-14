@@ -114,26 +114,51 @@ struct MainView: View {
     }
 }
 
+/// [S4] #25 : saisie du code affiché sur l'iPhone.
+struct PairingCodeEntry: View {
+    @EnvironmentObject private var model: AgentModel
+    @State private var entry = ""
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Tapez le code affiché sur votre iPhone").font(.headline)
+            TextField("123 456", text: $entry)
+                .font(.system(size: 32, weight: .semibold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .frame(width: 200)
+                .onSubmit { submit() }
+            if let error = model.pairingCodeError {
+                Text(error).foregroundStyle(.red)
+            }
+            Text("Pas de code sur votre iPhone ? Annulez : un autre iPhone a répondu au QR.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack {
+                Button("Annuler", role: .destructive) { model.rejectPairing() }
+                Button("Valider") { submit() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(entry.filter(\.isNumber).count != 6)
+            }
+        }
+    }
+
+    private func submit() {
+        model.submitPairingCode(entry)
+        entry = ""
+    }
+}
+
 /// QR valable 60 s, à scanner avec l'app iOS.
 struct PairingPanel: View {
     @EnvironmentObject private var model: AgentModel
 
     var body: some View {
         VStack(spacing: 12) {
-            if let code = model.pairingCode {
-                // [S4] #25 : un tiers qui a vu le QR peut avoir répondu avant votre iPhone.
-                Text("Votre iPhone affiche-t-il ce code ?").font(.headline)
-                Text(code)
-                    .font(.system(size: 40, weight: .semibold, design: .monospaced))
-                Text("S'il n'affiche aucun code ou un code différent, refusez : un autre iPhone a répondu.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                HStack {
-                    Button("Codes différents", role: .destructive) { model.rejectPairing() }
-                    Button("Les codes sont identiques") { model.confirmPairing() }
-                        .keyboardShortcut(.defaultAction)
-                }
+            if model.isAwaitingPairingCode {
+                // [S4] #25 : le code s'affiche sur l'iPhone et se tape ici. Un tiers qui a vu
+                // le QR ne le connaît pas, et il devrait être au clavier du Mac pour le taper.
+                PairingCodeEntry()
             } else if let qr = model.qrString, let image = Self.qrImage(qr) {
                 Text("Scannez ce code avec l'app Avance sur l'iPhone")
                 Image(nsImage: image)

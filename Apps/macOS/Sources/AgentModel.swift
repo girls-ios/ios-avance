@@ -14,8 +14,10 @@ final class AgentModel: ObservableObject {
     @Published private(set) var isSecured = false
     @Published private(set) var lastRSSI: Int?
     @Published private(set) var qrString: String?
-    /// [S4] #25 : code à comparer avec celui de l'iPhone avant d'enregistrer l'appairage.
-    @Published private(set) var pairingCode: String?
+    /// [S4] #25 : vrai pendant qu'on attend le code affiché sur l'iPhone, tapé sur le Mac.
+    @Published private(set) var isAwaitingPairingCode = false
+    /// Message après un code faux (essais restants).
+    @Published private(set) var pairingCodeError: String?
     @Published private(set) var warnings: [String] = []
     @Published private(set) var hardwareBacked = IdentityKeys.hasSecureEnclave
 
@@ -110,31 +112,38 @@ final class AgentModel: ObservableObject {
     private func awaitConfirmation(_ newPhone: PairedPhone, transcriptHash: Data) {
         let pending = PendingPairing(phone: newPhone, transcriptHash: transcriptHash, clock: clock)
         pendingPairing = pending
-        pairingCode = pending.code
+        isAwaitingPairingCode = true
+        pairingCodeError = nil
         qrString = nil
         qrTimer?.invalidate()
-        journal("Appairage : code affiché, en attente de confirmation sur le Mac")
+        journal("Appairage : en attente du code de l'iPhone, à taper sur le Mac")
         pendingTimer?.invalidate()
         pendingTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self, let pending = self.pendingPairing, pending.isExpired else { return }
-            journal("Appairage : pas de confirmation en 60 s, abandonné")
+            journal("Appairage : pas de code en 60 s, abandonné")
             self.rejectPairing()
         }
     }
 
-    /// Bouton « Les codes sont identiques ».
-    func confirmPairing() {
+    /// Code tapé sur le Mac. Bon code : l'iPhone est enregistré. Faux : nouvel essai,
+    /// jusqu'à 3 ; ensuite (ou délai dépassé) l'appairage est abandonné.
+    func submitPairingCode(_ entered: String) {
         guard let pending = pendingPairing else { return }
-        clearPendingPairing()
         do {
-            savePairing(try pending.confirm())
+            let phone = try pending.confirm(enteredCode: entered)
+            clearPendingPairing()
+            savePairing(phone)
+        } catch PairingError.codeMismatch where !pending.isCancelled {
+            journal("Appairage : code faux")
+            pairingCodeError = "Code faux. Recopiez le code affiché sur l'iPhone."
         } catch {
-            journal("Appairage : confirmation refusée (\(error))")
+            journal("Appairage : code refusé (\(error)), iPhone non enregistré")
+            clearPendingPairing()
             dropPairingSession()
         }
     }
 
-    /// Bouton « Codes différents », ou délai dépassé : l'iPhone qui a répondu est écarté.
+    /// Bouton « Annuler », ou délai dépassé : l'iPhone qui a répondu est écarté.
     func rejectPairing() {
         guard let pending = pendingPairing else { return }
         pending.reject()
@@ -145,7 +154,8 @@ final class AgentModel: ObservableObject {
 
     private func clearPendingPairing() {
         pendingPairing = nil
-        pairingCode = nil
+        isAwaitingPairingCode = false
+        pairingCodeError = nil
         pendingTimer?.invalidate()
         pendingTimer = nil
     }
