@@ -91,18 +91,8 @@ struct MainView: View {
                 VStack(spacing: 16) {
                     StatusHeader()
 
-                    ForEach(model.warnings, id: \.self) { warning in
-                        MacCard(border: .orange) {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange)
-                                Text(warning)
-                                    .foregroundStyle(.orange)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                            }
-                        }
-                    }
+                    // Avertissements (model.warnings) masqués de la fenêtre à la demande de l'équipe :
+                    // ils restent écrits dans le journal ci-dessous [I5] C-05.
 
                     if model.isPaired {
                         HStack(spacing: 12) {
@@ -188,11 +178,6 @@ private struct StatusHeader: View {
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.75))
                             .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if !model.hardwareBacked {
-                        Label("Pas de Secure Enclave : clé logicielle", systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
                     }
                 }
                 Spacer(minLength: 0)
