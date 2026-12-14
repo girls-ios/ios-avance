@@ -376,8 +376,10 @@ private struct PairingCodeCard: View {
                     Spacer()
                 }
 
+                // Le code arrive au format "123 456" : on n'affiche que les chiffres.
+                let digits = Array(code.filter(\.isNumber))
                 HStack(spacing: 8) {
-                    ForEach(Array(code.enumerated()), id: \.offset) { index, char in
+                    ForEach(Array(digits.enumerated()), id: \.offset) { index, char in
                         Text(String(char))
                             .font(.system(size: 30, weight: .bold, design: .monospaced))
                             .foregroundStyle(.white)
@@ -390,17 +392,17 @@ private struct PairingCodeCard: View {
                                     .strokeBorder(Color.accentBlue.opacity(0.5), lineWidth: 1)
                             )
                             // Petit espace au milieu (123 456) pour la lecture à voix haute.
-                            .padding(.leading, index == code.count / 2 && code.count > 4 ? 8 : 0)
+                            .padding(.leading, index == digits.count / 2 && digits.count > 4 ? 8 : 0)
                     }
                 }
 
-                Text("Vérifiez que le Mac affiche le même code, puis confirmez sur le Mac.")
+                Text("Tapez ce code sur le Mac pour terminer l'appairage. Il est valable 60 s.")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.7))
                     .multilineTextAlignment(.center)
 
                 Button(action: onDone) {
-                    Label("C'est fait", systemImage: "checkmark")
+                    Label("C'est tapé sur le Mac", systemImage: "checkmark")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PillButtonStyle(color: .accentBlue, filled: true))

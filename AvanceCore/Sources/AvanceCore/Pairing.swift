@@ -24,6 +24,8 @@ public enum PairingError: Error, Equatable, Sendable {
     case expired
     case alreadyUsed
     case macIdentityMismatch
+    /// Code d'appairage tapé sur le Mac différent de celui de l'iPhone [S4] (#25).
+    case codeMismatch
 }
 
 /// Contenu du QR, tel que l'iPhone le lit.
