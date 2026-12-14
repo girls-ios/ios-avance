@@ -61,6 +61,7 @@ final class AgentModel: ObservableObject {
             identity = try IdentityKeys.loadOrCreate(account: Account.identity, protection: .identity)
         } catch {
             warnings.append("Clé d'identité du Mac impossible à créer : \(error.localizedDescription)")
+            journal("Avertissement : clé d'identité du Mac impossible à créer (\(error.localizedDescription))")
         }
         if let id = try? PeerKeys.load(account: Account.phoneIdentity),
            let bio = try? PeerKeys.load(account: Account.phoneBiometric) {
@@ -70,9 +71,11 @@ final class AgentModel: ObservableObject {
         // [I5] Audit J4, C-05 et C-04 : ces deux cas affaiblissent la protection des clés, on les montre.
         if !IdentityKeys.hasSecureEnclave {
             warnings.append("Pas de Secure Enclave sur ce Mac : la clé d'identité est logicielle, stockée dans le trousseau.")
+            journal("Avertissement : pas de Secure Enclave, clé d'identité logicielle dans le trousseau (C-05)")
         }
         if KeychainStore.usesLegacyKeychain {
             warnings.append("Trousseau historique utilisé (app non signée ?) : d'autres programmes de la session peuvent demander l'accès aux clés.")
+            journal("Avertissement : trousseau historique utilisé, d'autres programmes peuvent demander l'accès aux clés (C-04)")
         }
         journal("Démarrage : clé du Mac \(IdentityKeys.hasSecureEnclave ? "en Secure Enclave" : "logicielle"), \(isPaired ? "iPhone déjà appairé" : "aucun iPhone appairé")")
 
@@ -172,6 +175,7 @@ final class AgentModel: ObservableObject {
             try PeerKeys.save(newPhone.biometricKey, account: Account.phoneBiometric)
         } catch {
             warnings.append("Appairage non enregistré : \(error.localizedDescription)")
+            journal("Avertissement : appairage non enregistré (\(error.localizedDescription))")
         }
         phone = newPhone
         isPaired = true
