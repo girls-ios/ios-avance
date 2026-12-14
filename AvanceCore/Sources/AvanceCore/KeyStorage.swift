@@ -25,43 +25,64 @@ public enum KeychainError: Error, Equatable {
 public enum KeychainStore {
     public static let service = "fr.m2.avance"
 
-    public static func save(_ data: Data, account: String) throws {
-        try delete(account: account)
-        let query: [String: Any] = [
+    /// [I5][E4] Audit J4, C-04 : sur macOS, on demande le trousseau « à protection des données »
+    /// (celui d'iOS), où `kSecAttrAccessible` s'applique et où seules les apps de la même équipe
+    /// de signature accèdent aux éléments. Sans le droit nécessaire (app non signée, errSecMissingEntitlement),
+    /// on retombe sur le trousseau « fichier » historique et `usesLegacyKeychain` passe à vrai :
+    /// l'agent l'affiche. Sur iOS, ce drapeau est sans effet (trousseau unique).
+    public private(set) static var usesLegacyKeychain = false
+
+    private static func base(_ account: String) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            kSecValueData as String: data,
         ]
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
+        if !usesLegacyKeychain { query[kSecUseDataProtectionKeychain as String] = true }
+        return query
+    }
+
+    /// Exécute `body` ; si le trousseau à protection des données est refusé faute de droit,
+    /// bascule une fois sur le trousseau historique et recommence.
+    private static func withFallback<T>(_ body: () throws -> T) throws -> T {
+        do {
+            return try body()
+        } catch KeychainError.unexpectedStatus(errSecMissingEntitlement) where !usesLegacyKeychain {
+            usesLegacyKeychain = true
+            return try body()
+        }
+    }
+
+    public static func save(_ data: Data, account: String) throws {
+        try withFallback {
+            try delete(account: account)
+            var query = base(account)
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            query[kSecValueData as String] = data
+            let status = SecItemAdd(query as CFDictionary, nil)
+            guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
+        }
     }
 
     public static func load(account: String) throws -> Data? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
-        return result as? Data
+        try withFallback {
+            var query = base(account)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }
+            return result as? Data
+        }
     }
 
     public static func delete(account: String) throws {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-        ]
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.unexpectedStatus(status)
+        try withFallback {
+            let status = SecItemDelete(base(account) as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                throw KeychainError.unexpectedStatus(status)
+            }
         }
     }
 }
