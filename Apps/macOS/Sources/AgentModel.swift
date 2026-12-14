@@ -514,7 +514,12 @@ final class AgentModel: ObservableObject {
             case .off:
                 found.append("Aucun mot de passe n'est exigé après la veille : le verrouillage serait sans effet (D6).")
             case .unknown:
-                found.append("Impossible de lire le réglage du mot de passe après veille (D6).")
+                // Récent macOS : `sysadminctl -screenLock status` ne répond plus rien sans
+                // session administrateur interactive. Pas d'avertissement : LockGuard vérifie de
+                // toute façon que la session est vraiment verrouillée après chaque verrouillage (D6).
+                DispatchQueue.main.async {
+                    journal("Contrôle D6 : réglage du mot de passe illisible sur ce macOS, à vérifier dans Réglages > Écran verrouillé (« Immédiatement »)")
+                }
             }
             if ScreenLocker.idleLockEnabled() == false {
                 found.append("Aucun verrouillage par inactivité : activez la veille de l'écran ou l'économiseur (S5).")
