@@ -69,7 +69,7 @@ public enum MessageType: UInt8, CaseIterable, Sendable {
         case .handshakeInit: return 65 + 32
         case .handshakeResponse: return 65 + 32 + 64
         case .handshakeFinish: return 64
-        case .pairingResponse: return 65 + 32 + 65 + 65 + 64 + 32
+        case .pairingResponse: return 65 + 32 + 65 + 65 + 64 + 64 + 32 // + signature Face ID (C-03)
         case .challenge, .challengeResponse: return 16 + 16
         case .unpairRequest: return 64 + 16
         case .macState: return 16 + 16

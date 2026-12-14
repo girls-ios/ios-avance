@@ -13,6 +13,9 @@ J2 prévoit une confirmation HMAC des deux côtés. Seul l'iPhone l'envoie. Le M
 S1 : signature à chaque poignée de main, puis réponse aux défis chiffrée dans la session. Pas de signature à chaque défi.
 S3 : la détection de mouvement est retirée. Il reste le délai de réponse et le RSSI. Le relais reste un risque assumé.
 
+## Limite ajoutée par l'audit J4 (D4, #26)
+Un appareil BLE à portée qui s'abonne au service de l'iPhone coupe la session en cours : le Mac se verrouille. L'échec va du côté sûr ; le correctif (garder le canal tant que le nouvel appareil n'a pas réussi son handshake) est reporté après la soutenance.
+
 ## Autres points
 - L'en-tête complet des trames est authentifié, ce qui est plus large que prévu en J2.
 - Le renouvellement des clés toutes les 15 min est reporté après le MVP.

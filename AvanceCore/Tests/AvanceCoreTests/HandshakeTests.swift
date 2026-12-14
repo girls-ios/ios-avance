@@ -44,7 +44,7 @@ final class HandshakeTests: XCTestCase {
         let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
 
         let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
         let response = try phone.respond(to: try mac.initFrame())
         XCTAssertEqual(response.type, .pairingResponse)
 
@@ -137,7 +137,7 @@ final class HandshakeTests: XCTestCase {
         let otherOffer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
         let payload = try PairingPayload(qrString: try XCTUnwrap(otherOffer.qrString))
         let mac = MacHandshake(identity: d.mac, mode: .paired(d.pairedPhone))
-        let phone = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(payload, biometricKey: SoftwareSigner().publicKey))
+        let phone = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(payload, biometric: SoftwareSigner()))
         let response = try phone.respond(to: try mac.initFrame())
         assertHandshakeError(.unexpectedMessage) { _ = try mac.handle(response) }
     }
@@ -256,7 +256,7 @@ final class HandshakeTests: XCTestCase {
         let guessed = try PairingPayload(qrString: try XCTUnwrap(otherOffer.qrString))
 
         let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let attacker = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(guessed, biometricKey: SoftwareSigner().publicKey))
+        let attacker = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(guessed, biometric: SoftwareSigner()))
         let response = try attacker.respond(to: try mac.initFrame())
         assertHandshakeError(.badConfirmation) { _ = try mac.handle(response) }
     }
@@ -270,12 +270,12 @@ final class HandshakeTests: XCTestCase {
             PairingOffer(macIdentityKey: d.mac.publicKey, clock: clock).qrString))
 
         let mac1 = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let attacker = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(guessed, biometricKey: SoftwareSigner().publicKey))
+        let attacker = PhoneHandshake(identity: SoftwareSigner(), mode: .pairing(guessed, biometric: SoftwareSigner()))
         XCTAssertThrowsError(try mac1.handle(try attacker.respond(to: try mac1.initFrame())))
 
         // Le vrai iPhone arrive ensuite avec le bon QR : refusé, il faut afficher un nouveau QR.
         let mac2 = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(realPayload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(realPayload, biometric: d.bio))
         let response = try phone.respond(to: try mac2.initFrame())
         assertHandshakeError(.pairing(.alreadyUsed)) { _ = try mac2.handle(response) }
     }
@@ -286,10 +286,60 @@ final class HandshakeTests: XCTestCase {
         let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: clock)
         let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
         let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
         let response = try phone.respond(to: try mac.initFrame())
         clock.time += PairingOffer.validity
         assertHandshakeError(.pairing(.expired)) { _ = try mac.handle(response) }
+    }
+
+    // MARK: - Audit J4, C-03 : preuve de possession de la clé Face ID
+
+    /// Offsets de la réponse d'appairage : ephI | nI | idI | bioI | sigI | sigBio | confirmation.
+    private static let sigBioRange = (65 + 32 + 65 + 65 + 64)..<(65 + 32 + 65 + 65 + 64 + 64)
+
+    func testC03_pairingResponseCarriesABiometricSignature() throws {
+        XCTAssertEqual(MessageType.pairingResponse.payloadSize, 65 + 32 + 65 + 65 + 64 + 64 + 32)
+        let d = T.Devices()
+        let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
+        let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
+        let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
+        let response = try phone.respond(to: try mac.initFrame())
+        XCTAssertEqual(response.payload.count, MessageType.pairingResponse.payloadSize)
+        let result = try mac.handle(response)
+        XCTAssertEqual(try XCTUnwrap(result.newlyPaired).biometricKey.x963Representation,
+                       d.bio.publicKey.x963Representation)
+    }
+
+    func testC03_biometricKeyWithoutProofIsRejected() throws {
+        // L'iPhone annonce une clé Face ID mais la signature vient d'une autre clé :
+        // il ne prouve pas qu'il la détient (Face ID non passé), le Mac refuse l'appairage.
+        let d = T.Devices()
+        let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
+        let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
+        let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
+        let response = try phone.respond(to: try mac.initFrame())
+
+        var p = response.payload
+        p.replaceSubrange(Self.sigBioRange, with: T.random(64))
+        let forged = try T.rewrap(response, payload: p)
+        assertHandshakeError(.badSignature) { _ = try mac.handle(forged) }
+    }
+
+    func testC03_identityKeyCannotStandInForTheBiometricKey() throws {
+        // Signer avec la clé d'identité (sans biométrie, E3) au lieu de la clé Face ID ne passe pas.
+        let d = T.Devices()
+        let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
+        let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
+        let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
+        let response = try phone.respond(to: try mac.initFrame())
+
+        var p = response.payload
+        let wrong = try d.phone.signature(for: T.random(32)).rawRepresentation
+        p.replaceSubrange(Self.sigBioRange, with: wrong)
+        assertHandshakeError(.badSignature) { _ = try mac.handle(try T.rewrap(response, payload: p)) }
     }
 
     func testS4_tamperedBiometricKeyIsRejected() throws {
@@ -298,7 +348,7 @@ final class HandshakeTests: XCTestCase {
         let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
         let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
         let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
         let response = try phone.respond(to: try mac.initFrame())
 
         var p = response.payload
@@ -317,7 +367,7 @@ final class HandshakeTests: XCTestCase {
         let evilOffer = PairingOffer(macIdentityKey: evil.publicKey, clock: ManualClock())
 
         let fakeMac = MacHandshake(identity: evil, mode: .pairing(evilOffer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
         let initFrame = try fakeMac.initFrame()
         _ = try phone.respond(to: initFrame)
         let forged = try Frame(type: .handshakeFinish, sessionID: initFrame.sessionID, counter: 0,
