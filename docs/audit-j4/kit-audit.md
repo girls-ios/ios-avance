@@ -100,6 +100,6 @@ Le rapport final suit [`modele-rapport.md`](modele-rapport.md).
 
 ## 8. Contacts
 
-- Cheffe de projet : Christina LOPES (`@atina92`)
-- Architecte sécurité : Rawane OUFFA (`@Araanee`)
-- Red team J4 : Hajar KHETTOU (`@hajar-khettou`)
+- Cheffe de projet : Lyna MEDJEDOUB (`@lynouchka`)
+- Architecte sécurité : Hajar KHETTOU (`@hajar-khettou`)
+- Red team J4 : Christina LOPES (`@atina92`)
