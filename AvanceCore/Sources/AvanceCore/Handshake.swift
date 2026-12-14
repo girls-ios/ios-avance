@@ -5,7 +5,7 @@ import Foundation
 //
 //   Mac -> iPhone  handshakeInit     ephM, nM                     (session choisie par le Mac)
 //   iPhone -> Mac  handshakeResponse ephI, nI, sigI               (iPhone déjà appairé)
-//               ou pairingResponse   ephI, nI, idI, bioI, sigI, confirmation   (premier appairage)
+//               ou pairingResponse   ephI, nI, idI, bioI, sigI, sigBio, confirmation   (premier appairage)
 //   Mac -> iPhone  handshakeFinish   sigM
 //
 // Transcript T = "ios-avance v1 transcript" || session || ephM || nM || idM || ephI || nI || idI [|| bioI]
@@ -13,6 +13,8 @@ import Foundation
 // sigI = ECDSA(idI, "ios-avance v1 sig phone" || H)   sigM = ECDSA(idM, "ios-avance v1 sig mac" || H)
 // Les deux étiquettes différentes empêchent de renvoyer une signature de l'un comme si elle venait de l'autre.
 // confirmation = HMAC-SHA256(ps, "ios-avance v1 confirm" || H) : prouve que l'iPhone a vu le QR [S4].
+// sigBio = ECDSA(bioI, "ios-avance v1 sig bio" || H) : prouve que l'iPhone détient la clé Face ID,
+// donc que Face ID a été passé au moment de l'appairage [E1] (audit J4, C-03).
 //
 // Clés : HKDF-SHA256(ECDH(ephM, ephI), sel = nM || nI, info = "ios-avance v1" || H) -> 64 octets,
 // 32 pour Mac -> iPhone puis 32 pour iPhone -> Mac. Les clés éphémères sont oubliées dès le calcul fait
@@ -80,6 +82,8 @@ enum Labels {
     static let transcript = Data("ios-avance v1 transcript".utf8)
     static let sigPhone = Data("ios-avance v1 sig phone".utf8)
     static let sigMac = Data("ios-avance v1 sig mac".utf8)
+    /// [E1] Audit J4, C-03 : preuve de possession de la clé Face ID à l'appairage.
+    static let sigBio = Data("ios-avance v1 sig bio".utf8)
     static let confirm = Data("ios-avance v1 confirm".utf8)
     static let hkdfInfo = Data("ios-avance v1".utf8)
     static let unpair = Data("ios-avance v1 unpair".utf8)
@@ -225,6 +229,7 @@ public final class MacHandshake {
             let idI = try HandshakeMath.publicKey(r.read(HandshakeMath.keySize))
             let bioI = try HandshakeMath.publicKey(r.read(HandshakeMath.keySize))
             let sigI = r.read(HandshakeMath.signatureSize)
+            let sigBio = r.read(HandshakeMath.signatureSize)
             let confirmation = r.read(HandshakeMath.confirmationSize)
             hash = HandshakeMath.transcriptHash(
                 sessionID: sessionID, ephM: ephemeral.publicKey.x963Representation, nM: nM, idM: identity.publicKey,
@@ -234,6 +239,8 @@ public final class MacHandshake {
                 throw HandshakeError.badConfirmation
             }
             try HandshakeMath.verify(sigI, label: Labels.sigPhone, hash: hash, key: idI)
+            // [E1] C-03 : l'iPhone prouve qu'il détient la clé Face ID (la signature a exigé Face ID).
+            try HandshakeMath.verify(sigBio, label: Labels.sigBio, hash: hash, key: bioI)
             newlyPaired = PairedPhone(identityKey: idI, biometricKey: bioI)
 
         default:
@@ -257,7 +264,8 @@ public final class PhoneHandshake {
         /// Déjà appairé : clé du Mac enregistrée lors de l'appairage.
         case paired(macIdentity: P256.Signing.PublicKey)
         /// Premier appairage : contenu du QR scanné et clé Face ID à transmettre au Mac.
-        case pairing(PairingPayload, biometricKey: P256.Signing.PublicKey)
+        /// `biometric` : clé Face ID ; la signer exige Face ID [E1].
+        case pairing(PairingPayload, biometric: IdentitySigner)
     }
 
     private let identity: IdentitySigner
@@ -290,7 +298,7 @@ public final class PhoneHandshake {
         let nI = HandshakeMath.randomNonce()
 
         let bio: P256.Signing.PublicKey?
-        if case .pairing(_, let key) = mode { bio = key } else { bio = nil }
+        if case .pairing(_, let signer) = mode { bio = signer.publicKey } else { bio = nil }
 
         let hash = HandshakeMath.transcriptHash(
             sessionID: frame.sessionID, ephM: ephMData, nM: nM, idM: macIdentity,
@@ -305,11 +313,12 @@ public final class PhoneHandshake {
         case .paired:
             return try Frame(type: .handshakeResponse, sessionID: frame.sessionID, counter: 0,
                              payload: ephIData + nI + sigI)
-        case .pairing(let payload, let bioKey):
+        case .pairing(let payload, let biometric):
+            let sigBio = try biometric.signature(for: Labels.sigBio + hash).rawRepresentation
             let confirmation = HandshakeMath.confirmation(secret: payload.pairingSecret, hash: hash)
             return try Frame(type: .pairingResponse, sessionID: frame.sessionID, counter: 0,
                              payload: ephIData + nI + identity.publicKey.x963Representation
-                                 + bioKey.x963Representation + sigI + confirmation)
+                                 + biometric.publicKey.x963Representation + sigI + sigBio + confirmation)
         }
     }
 
