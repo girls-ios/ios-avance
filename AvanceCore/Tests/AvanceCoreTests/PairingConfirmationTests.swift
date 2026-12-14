@@ -14,7 +14,7 @@ final class PairingConfirmationTests: XCTestCase {
         let offer = PairingOffer(macIdentityKey: d.mac.publicKey, clock: ManualClock())
         let payload = try PairingPayload(qrString: try XCTUnwrap(offer.qrString))
         let mac = MacHandshake(identity: d.mac, mode: .pairing(offer))
-        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometricKey: d.bio.publicKey))
+        let phone = PhoneHandshake(identity: d.phone, mode: .pairing(payload, biometric: d.bio))
         let result = try mac.handle(try phone.respond(to: try mac.initFrame()))
         return (result, try phone.finish(result.finish))
     }
