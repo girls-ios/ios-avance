@@ -4,7 +4,8 @@ import XCTest
 
 /// Tests de la confirmation d'appairage (audit J4, constat C-01, issue #25).
 /// Menace couverte : S4, un tiers qui voit le QR et répond avant l'iPhone légitime.
-/// Le Mac n'enregistre l'iPhone qu'après confirmation d'un code affiché des deux côtés.
+/// L'iPhone affiche un code ; l'utilisatrice le tape sur le Mac, qui n'enregistre l'iPhone
+/// que si le code tapé est le bon (comme le « passkey » Bluetooth).
 final class PairingConfirmationTests: XCTestCase {
 
     private typealias T = TestSupport
@@ -60,7 +61,7 @@ final class PairingConfirmationTests: XCTestCase {
                                      transcriptHash: run.mac.keys.transcriptHash, clock: clock)
         XCTAssertEqual(pending.code, PairingCode.make(transcriptHash: run.phone.transcriptHash))
         clock.time += 30
-        let phone = try pending.confirm()
+        let phone = try pending.confirm(enteredCode: pending.code)
         XCTAssertEqual(phone.identityKey.x963Representation,
                        try XCTUnwrap(run.mac.newlyPaired).identityKey.x963Representation)
     }
@@ -72,7 +73,7 @@ final class PairingConfirmationTests: XCTestCase {
                                      transcriptHash: run.mac.keys.transcriptHash, clock: clock)
         clock.time += PendingPairing.validity
         XCTAssertTrue(pending.isExpired)
-        XCTAssertThrowsError(try pending.confirm()) { XCTAssertEqual($0 as? PairingError, .expired) }
+        XCTAssertThrowsError(try pending.confirm(enteredCode: pending.code)) { XCTAssertEqual($0 as? PairingError, .expired) }
     }
 
     func testRejectedPairingCannotBeConfirmed() throws {
@@ -80,15 +81,15 @@ final class PairingConfirmationTests: XCTestCase {
         let pending = PendingPairing(phone: try XCTUnwrap(run.mac.newlyPaired),
                                      transcriptHash: run.mac.keys.transcriptHash, clock: ManualClock())
         pending.reject()
-        XCTAssertThrowsError(try pending.confirm()) { XCTAssertEqual($0 as? PairingError, .alreadyUsed) }
+        XCTAssertThrowsError(try pending.confirm(enteredCode: pending.code)) { XCTAssertEqual($0 as? PairingError, .alreadyUsed) }
     }
 
     func testConfirmationIsOneShot() throws {
         let run = try pairingRun()
         let pending = PendingPairing(phone: try XCTUnwrap(run.mac.newlyPaired),
                                      transcriptHash: run.mac.keys.transcriptHash, clock: ManualClock())
-        _ = try pending.confirm()
-        XCTAssertThrowsError(try pending.confirm()) { XCTAssertEqual($0 as? PairingError, .alreadyUsed) }
+        _ = try pending.confirm(enteredCode: pending.code)
+        XCTAssertThrowsError(try pending.confirm(enteredCode: pending.code)) { XCTAssertEqual($0 as? PairingError, .alreadyUsed) }
     }
 
     func testClockGoingBackwardsCountsAsExpired() throws {
@@ -97,6 +98,69 @@ final class PairingConfirmationTests: XCTestCase {
         let pending = PendingPairing(phone: try XCTUnwrap(run.mac.newlyPaired),
                                      transcriptHash: run.mac.keys.transcriptHash, clock: clock)
         clock.time -= 1
-        XCTAssertThrowsError(try pending.confirm()) { XCTAssertEqual($0 as? PairingError, .expired) }
+        XCTAssertThrowsError(try pending.confirm(enteredCode: pending.code)) { XCTAssertEqual($0 as? PairingError, .expired) }
+    }
+
+    // MARK: - Code tapé sur le Mac
+
+    private func makePending(_ clock: ManualClock = ManualClock()) throws -> (PendingPairing, SessionKeys) {
+        let run = try pairingRun()
+        let p = PendingPairing(phone: try XCTUnwrap(run.mac.newlyPaired),
+                               transcriptHash: run.mac.keys.transcriptHash, clock: clock)
+        return (p, run.phone)
+    }
+
+    func testCodeShownOnThePhoneIsAccepted() throws {
+        let (pending, phoneKeys) = try makePending()
+        let shownOnPhone = PairingCode.make(transcriptHash: phoneKeys.transcriptHash)
+        XCTAssertNoThrow(try pending.confirm(enteredCode: shownOnPhone))
+    }
+
+    func testCodeIsAcceptedWithoutTheSpace() throws {
+        let (pending, _) = try makePending()
+        XCTAssertNoThrow(try pending.confirm(enteredCode: pending.code.replacingOccurrences(of: " ", with: "")))
+    }
+
+    func testWrongCodeIsRefused() throws {
+        let (pending, _) = try makePending()
+        let wrong = pending.code == "000 000" ? "111 111" : "000 000"
+        XCTAssertThrowsError(try pending.confirm(enteredCode: wrong)) {
+            XCTAssertEqual($0 as? PairingError, .codeMismatch)
+        }
+        // Une faute de frappe n'annule pas tout : le bon code passe encore.
+        XCTAssertNoThrow(try pending.confirm(enteredCode: pending.code))
+    }
+
+    func testThreeWrongCodesCancelThePairing() throws {
+        let (pending, _) = try makePending()
+        let wrong = pending.code == "000 000" ? "111 111" : "000 000"
+        for _ in 0..<PendingPairing.maxAttempts {
+            XCTAssertThrowsError(try pending.confirm(enteredCode: wrong))
+        }
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertThrowsError(try pending.confirm(enteredCode: pending.code)) {
+            XCTAssertEqual($0 as? PairingError, .alreadyUsed)
+        }
+    }
+
+    func testCodeFromAnotherPairingIsRefused() throws {
+        // Le tiers qui a vu le QR a son propre handshake : le code de l'iPhone légitime ne lui sert pas,
+        // et inversement le code affiché sur son iPhone ne vaut pas pour l'appairage en attente du vrai.
+        let (pending, _) = try makePending()
+        let other = try pairingRun()
+        let otherCode = PairingCode.make(transcriptHash: other.phone.transcriptHash)
+        guard otherCode != pending.code else { return } // collision : 1 chance sur un million
+        XCTAssertThrowsError(try pending.confirm(enteredCode: otherCode)) {
+            XCTAssertEqual($0 as? PairingError, .codeMismatch)
+        }
+    }
+
+    func testGarbageIsRefused() throws {
+        let (pending, _) = try makePending()
+        for entry in ["", "12345", "1234567", "abc def"] {
+            XCTAssertThrowsError(try pending.confirm(enteredCode: entry)) {
+                XCTAssertEqual($0 as? PairingError, .codeMismatch)
+            }
+        }
     }
 }
