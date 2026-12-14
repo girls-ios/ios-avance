@@ -175,13 +175,16 @@ final class PhoneModel: ObservableObject {
                 return
             }
             let hs = PhoneHandshake(identity: identity, mode: mode)
+            let started = Date()
             let response = try hs.respond(to: frame)
+            let ms = Int(Date().timeIntervalSince(started) * 1000)
             handshake = hs
             status = .handshaking
-            journal("Handshake : réponse envoyée (\(response.type))")
+            journal("Handshake : réponse prête en \(ms) ms (\(response.type), \(response.encoded().count) octets)")
             ble.send(response.encoded())
         } catch {
-            journal("Handshake : réponse impossible (\(error))")
+            // Ex. signature Face ID refusée : contexte Face ID expiré, rescanner le QR.
+            journal("Handshake : réponse impossible (\(error)), rescanner le QR si ça se répète")
         }
     }
 

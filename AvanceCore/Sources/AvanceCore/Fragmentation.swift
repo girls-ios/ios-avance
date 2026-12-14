@@ -61,3 +61,26 @@ public struct Reassembler {
         buffer.removeAll(keepingCapacity: true)
     }
 }
+
+/// Écriture BLE longue (Prepare Write + Execute Write) : quand une écriture dépasse
+/// un paquet, iOS livre au périphérique plusieurs segments, chacun avec son décalage,
+/// dans un seul appel. On les recolle en un morceau avant le réassembleur [E6].
+public enum LongWrite {
+    public enum Error: Swift.Error, Equatable, Sendable {
+        case empty
+        case notContiguous
+        case tooLong
+    }
+
+    public static func combine(_ segments: [(offset: Int, value: Data)]) throws -> Data {
+        guard !segments.isEmpty else { throw Error.empty }
+        var out = Data()
+        for segment in segments.sorted(by: { $0.offset < $1.offset }) {
+            guard segment.offset == out.count else { throw Error.notContiguous }
+            out.append(segment.value)
+            // + 1 : l'octet d'état du morceau.
+            guard out.count <= WireFormat.maxFrameSize + 1 else { throw Error.tooLong }
+        }
+        return out
+    }
+}
