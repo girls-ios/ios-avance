@@ -197,6 +197,43 @@ final class PresenceTests: XCTestCase {
         XCTAssertTrue(m.handle(.tick, now: 70))
     }
 
+    func testD1_shortPauseChoiceIsKept() {
+        var m = presentMachine(at: 0)
+        m.handle(.pause(5 * 60), now: 0)
+        XCTAssertEqual(m.state, .paused(until: 300))
+    }
+
+    func testD1_resumeEndsPauseEarlyWithoutImmediateLock() {
+        var m = presentMachine(at: 0)
+        m.handle(.pause(600), now: 0)
+        XCTAssertFalse(m.handle(.resume, now: 100), "reprendre ne doit pas verrouiller tout de suite")
+        XCTAssertEqual(m.state, .doubt(lockAt: 110), "comme une fin de pause : l'iPhone doit refaire ses preuves")
+        for t in 101...103 {
+            XCTAssertFalse(m.handle(.challengeAnswered(rssi: near), now: TimeInterval(t)))
+        }
+        XCTAssertEqual(m.state, .present)
+    }
+
+    func testD1_resumeThenPhoneAbsentLocks() {
+        var m = presentMachine(at: 0)
+        m.handle(.pause(600), now: 0)
+        m.handle(.resume, now: 100)
+        XCTAssertFalse(m.handle(.challengeMissed, now: 105))
+        XCTAssertTrue(m.handle(.tick, now: 110))
+        XCTAssertEqual(m.state, .locked)
+    }
+
+    func testD1_resumeOutsidePauseDoesNothing() {
+        var m = presentMachine(at: 0)
+        XCTAssertFalse(m.handle(.resume, now: 1))
+        XCTAssertEqual(m.state, .present)
+
+        var locked = PresenceMachine(now: 0)
+        locked.handle(.tick, now: 30)
+        XCTAssertFalse(locked.handle(.resume, now: 31))
+        XCTAssertEqual(locked.state, .locked, "reprendre ne déverrouille jamais [E2]")
+    }
+
     func testD1_pauseCannotLiftALock() {
         var m = PresenceMachine(now: 0)
         m.handle(.tick, now: 30)
