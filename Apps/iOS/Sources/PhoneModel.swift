@@ -36,7 +36,9 @@ final class PhoneModel: ObservableObject {
     private let ble = PeripheralService()
     private var macIdentity: P256.Signing.PublicKey?
     /// QR scanné, en attente du premier handshake avec le Mac.
-    private var pendingPairing: (payload: PairingPayload, biometricKey: P256.Signing.PublicKey)?
+    /// [E1] C-03 : la clé Face ID est gardée avec le contexte LocalAuthentication déjà validé
+    /// par Face ID : sa signature dans le handshake prouve au Mac que Face ID a été passé.
+    private var pendingPairing: (payload: PairingPayload, biometric: IdentitySigner)?
     private var handshake: PhoneHandshake?
     private var channel: SecureChannel?
     private var macWatch = MacWatch()
@@ -79,20 +81,20 @@ final class PhoneModel: ObservableObject {
                     return
                 }
                 journal("Appairage : Face ID accepté")
-                self.completePairingSetup(payload)
+                self.completePairingSetup(payload, context: context)
             }
         }
     }
 
-    private func completePairingSetup(_ payload: PairingPayload) {
+    private func completePairingSetup(_ payload: PairingPayload, context: LAContext) {
         do {
             // Repart de zéro : un ancien appairage est remplacé.
             try? IdentityKeys.delete(account: Account.identity)
             try? IdentityKeys.delete(account: Account.biometric)
             let identity = try IdentityKeys.loadOrCreate(account: Account.identity, protection: .identity)
-            let bio = try IdentityKeys.loadOrCreate(account: Account.biometric, protection: .biometric)
+            let bio = try IdentityKeys.loadOrCreate(account: Account.biometric, protection: .biometric, context: context)
             _ = identity
-            pendingPairing = (payload, bio.publicKey)
+            pendingPairing = (payload, bio)
             hardwareBacked = IdentityKeys.hasSecureEnclave
             isPairingPending = true
             journal("Appairage : clés créées \(hardwareBacked ? "en Secure Enclave" : "en logiciel"), attente du Mac")
@@ -165,7 +167,7 @@ final class PhoneModel: ObservableObject {
             let identity = try IdentityKeys.loadOrCreate(account: Account.identity, protection: .identity)
             let mode: PhoneHandshake.Mode
             if let pendingPairing {
-                mode = .pairing(pendingPairing.payload, biometricKey: pendingPairing.biometricKey)
+                mode = .pairing(pendingPairing.payload, biometric: pendingPairing.biometric)
             } else if let macIdentity {
                 mode = .paired(macIdentity: macIdentity)
             } else {

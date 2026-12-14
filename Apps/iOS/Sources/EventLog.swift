@@ -15,7 +15,9 @@ final class EventLog: ObservableObject {
     }()
 
     func add(_ text: String) {
-        logger.notice("\(text, privacy: .public)")
+        // [I3] Audit J4, C-06 : masqué dans le journal système (`log show` affiche <private>) ;
+        // le journal à l'écran et la console Xcode (débogueur attaché) gardent le texte.
+        logger.notice("\(text, privacy: .private)")
         let line = "\(formatter.string(from: Date())) \(text)"
         if Thread.isMainThread {
             append(line)

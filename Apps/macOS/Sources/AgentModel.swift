@@ -65,6 +65,13 @@ final class AgentModel: ObservableObject {
             phone = PairedPhone(identityKey: id, biometricKey: bio)
         }
         isPaired = phone != nil
+        // [I5] Audit J4, C-05 et C-04 : ces deux cas affaiblissent la protection des clés, on les montre.
+        if !IdentityKeys.hasSecureEnclave {
+            warnings.append("Pas de Secure Enclave sur ce Mac : la clé d'identité est logicielle, stockée dans le trousseau.")
+        }
+        if KeychainStore.usesLegacyKeychain {
+            warnings.append("Trousseau historique utilisé (app non signée ?) : d'autres programmes de la session peuvent demander l'accès aux clés.")
+        }
         journal("Démarrage : clé du Mac \(IdentityKeys.hasSecureEnclave ? "en Secure Enclave" : "logicielle"), \(isPaired ? "iPhone déjà appairé" : "aucun iPhone appairé")")
 
         observeScreenLock()
