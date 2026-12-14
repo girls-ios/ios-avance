@@ -156,8 +156,9 @@ final class PairingConfirmationTests: XCTestCase {
     }
 
     func testGarbageIsRefused() throws {
-        let (pending, _) = try makePending()
+        // Un appairage neuf par saisie : au 3e essai faux, l'appairage est annulé.
         for entry in ["", "12345", "1234567", "abc def"] {
+            let (pending, _) = try makePending()
             XCTAssertThrowsError(try pending.confirm(enteredCode: entry)) {
                 XCTAssertEqual($0 as? PairingError, .codeMismatch)
             }
