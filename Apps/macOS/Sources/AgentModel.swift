@@ -14,6 +14,8 @@ final class AgentModel: ObservableObject {
     @Published private(set) var isSecured = false
     @Published private(set) var lastRSSI: Int?
     @Published private(set) var qrString: String?
+    /// [S4] #25 : code à comparer avec celui de l'iPhone avant d'enregistrer l'appairage.
+    @Published private(set) var pairingCode: String?
     @Published private(set) var warnings: [String] = []
     @Published private(set) var hardwareBacked = IdentityKeys.hasSecureEnclave
 
@@ -29,6 +31,8 @@ final class AgentModel: ObservableObject {
     private var identity: IdentitySigner?
     private var phone: PairedPhone?
     private var offer: PairingOffer?
+    private var pendingPairing: PendingPairing?
+    private var pendingTimer: Timer?
     private var handshake: MacHandshake?
     private var channel: SecureChannel?
     private var machine: PresenceMachine?
@@ -94,6 +98,57 @@ final class AgentModel: ObservableObject {
         if !isPaired { ble.stop() }
     }
 
+    /// [S4] #25 : rien n'est enregistré tant que l'utilisatrice n'a pas confirmé que le code
+    /// du Mac est celui de son iPhone. Sans réponse en 60 s, l'appairage est abandonné.
+    private func awaitConfirmation(_ newPhone: PairedPhone, transcriptHash: Data) {
+        let pending = PendingPairing(phone: newPhone, transcriptHash: transcriptHash, clock: clock)
+        pendingPairing = pending
+        pairingCode = pending.code
+        qrString = nil
+        qrTimer?.invalidate()
+        journal("Appairage : code affiché, en attente de confirmation sur le Mac")
+        pendingTimer?.invalidate()
+        pendingTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, let pending = self.pendingPairing, pending.isExpired else { return }
+            journal("Appairage : pas de confirmation en 60 s, abandonné")
+            self.rejectPairing()
+        }
+    }
+
+    /// Bouton « Les codes sont identiques ».
+    func confirmPairing() {
+        guard let pending = pendingPairing else { return }
+        clearPendingPairing()
+        do {
+            savePairing(try pending.confirm())
+        } catch {
+            journal("Appairage : confirmation refusée (\(error))")
+            dropPairingSession()
+        }
+    }
+
+    /// Bouton « Codes différents », ou délai dépassé : l'iPhone qui a répondu est écarté.
+    func rejectPairing() {
+        guard let pending = pendingPairing else { return }
+        pending.reject()
+        clearPendingPairing()
+        journal("Appairage : refusé, iPhone non enregistré")
+        dropPairingSession()
+    }
+
+    private func clearPendingPairing() {
+        pendingPairing = nil
+        pairingCode = nil
+        pendingTimer?.invalidate()
+        pendingTimer = nil
+    }
+
+    private func dropPairingSession() {
+        endSession()
+        ble.dropCurrent(ignoreFor: 30)
+        cancelPairing()
+    }
+
     private func savePairing(_ newPhone: PairedPhone) {
         do {
             try PeerKeys.save(newPhone.identityKey, account: Account.phoneIdentity)
@@ -145,6 +200,10 @@ final class AgentModel: ObservableObject {
 
     private func connectionLost() {
         isConnected = false
+        if pendingPairing != nil {
+            journal("Appairage : lien perdu avant confirmation")
+            rejectPairing()
+        }
         endSession()
         if tracker.cancel() { record(.challengeMissed) }
     }
@@ -192,7 +251,7 @@ final class AgentModel: ObservableObject {
             ble.send(result.finish.encoded())
             // L'iPhone vient de se reconnecter : il apprend tout de suite l'état réel de la session.
             sendMacState(ScreenLocker.isSessionLocked() ? .locked : .unlocked)
-            if let newPhone = result.newlyPaired { savePairing(newPhone) }
+            if let newPhone = result.newlyPaired { awaitConfirmation(newPhone, transcriptHash: result.keys.transcriptHash) }
         } catch {
             // Imposteur, mauvaise clé, QR expiré ou déjà utilisé : on coupe et on cherche ailleurs.
             journal("Handshake : refusé (\(error)), iPhone ignoré 30 s")

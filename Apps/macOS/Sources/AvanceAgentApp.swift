@@ -120,7 +120,21 @@ struct PairingPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            if let qr = model.qrString, let image = Self.qrImage(qr) {
+            if let code = model.pairingCode {
+                // [S4] #25 : un tiers qui a vu le QR peut avoir répondu avant votre iPhone.
+                Text("Votre iPhone affiche-t-il ce code ?").font(.headline)
+                Text(code)
+                    .font(.system(size: 40, weight: .semibold, design: .monospaced))
+                Text("S'il n'affiche aucun code ou un code différent, refusez : un autre iPhone a répondu.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                HStack {
+                    Button("Codes différents", role: .destructive) { model.rejectPairing() }
+                    Button("Les codes sont identiques") { model.confirmPairing() }
+                        .keyboardShortcut(.defaultAction)
+                }
+            } else if let qr = model.qrString, let image = Self.qrImage(qr) {
                 Text("Scannez ce code avec l'app Avance sur l'iPhone")
                 Image(nsImage: image)
                     .interpolation(.none)

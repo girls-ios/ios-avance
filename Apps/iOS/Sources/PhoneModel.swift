@@ -24,6 +24,8 @@ final class PhoneModel: ObservableObject {
     @Published private(set) var hardwareBacked = IdentityKeys.hasSecureEnclave
     @Published private(set) var isPairingPending = false
     @Published var errorMessage: String?
+    /// [S4] #25 : code à comparer avec celui du Mac juste après l'appairage.
+    @Published var pairingCode: String?
 
     private enum Account {
         static let identity = "phone.identity"
@@ -196,7 +198,8 @@ final class PhoneModel: ObservableObject {
                 pendingPairing = nil
                 isPairingPending = false
                 isPaired = true
-                journal("Appairage : réussi, Mac enregistré")
+                pairingCode = PairingCode.make(transcriptHash: keys.transcriptHash)
+                journal("Appairage : réussi, code affiché pour confirmation sur le Mac")
             }
             channel = SecureChannel(keys: keys)
             status = .secured
@@ -290,6 +293,7 @@ final class PhoneModel: ObservableObject {
             self.macProtection = self.macWatch.protection
             journal("Désappairage : clés et Mac effacés")
             self.isPaired = false
+            self.pairingCode = nil
             self.status = .unpaired
         }
     }
