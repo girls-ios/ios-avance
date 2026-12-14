@@ -2,24 +2,24 @@
 # Dans ce fichier, la dernière règle qui correspond à un chemin l'emporte.
 #
 # Équipe :
-#   @atina92        Christina LOPES  (cheffe de projet)
-#   @Araanee        Rawane OUFFA     (architecte sécurité)
-#   @hajar-khettou  Hajar KHETTOU    (dev AvanceCore)
+#   @lynouchka      Lyna MEDJEDOUB   (cheffe de projet)
+#   @hajar-khettou  Hajar KHETTOU    (architecte sécurité)
+#   @Araanee        Rawane OUFFA     (dev AvanceCore)
 #   @amilog123      Amina SERRANO    (dev iOS)
-#   @lynouchka      Lyna MEDJEDOUB   (dev macOS)
+#   @atina92        Christina LOPES  (red team)
 
 # Par défaut : la cheffe de projet, avec l'architecte sécurité en second
 # (une autrice ne peut pas approuver sa propre PR).
-*              @atina92 @Araanee
+*              @lynouchka @hajar-khettou
 
 # AvanceCore (crypto, handshake, présence) : l'architecte sécurité doit approuver.
-/AvanceCore/   @Araanee @hajar-khettou
+/AvanceCore/   @hajar-khettou @Araanee
 
 # App iOS
 /Apps/iOS/     @amilog123
 
 # Agent macOS
-/Apps/macOS/   @lynouchka @atina92 @Araanee
+/Apps/macOS/   @lynouchka @atina92 @hajar-khettou
 
 # Fichiers de CI et de règles du dépôt
-/.github/      @atina92 @Araanee
+/.github/      @lynouchka @hajar-khettou

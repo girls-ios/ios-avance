@@ -21,31 +21,35 @@ Une semaine suivante a son propre fichier `AAAA-Sxx.md`. Une PR qui a servi d'un
 3. **Pourquoi** : la raison technique, en citant l'identifiant de menace quand il y en a un. Un « gardé » sans raison ne compte pas comme commentaire.
 4. **Relu par** : son nom. Pas l'autrice de l'entrée.
 
-## Entrées encore à commenter (au 13 décembre 2026)
+## Entrées encore à commenter (au 14 décembre 2026)
 
-Proposition de répartition : chacune commente des entrées qu'elle n'a pas produites, en priorité sur son module.
+Chacune commente des entrées qu'elle n'a pas produites, en priorité sur son module (rôles : voir `.github/CODEOWNERS`).
 
 | Fichier | Entrée | Relectrice proposée |
 |---|---|---|
-| 2026-S47.md | Relecture du modèle STRIDE et dossier J1 | Hajar KHETTOU |
-| 2026-S47.md | Jalon 2 : architecture et choix crypto | Rawane OUFFA |
-| 2026-S47.md | Plans des jalons 3, 4 et 5 | Lyna MEDJEDOUB |
-| 2026-S48.md | Débogage de l'appairage (champs vides) | Amina SERRANO |
+| 2026-S47.md | Plans des jalons 3, 4 et 5 | Lyna MEDJEDOUB (cheffe de projet) |
+| 2026-S48.md | Débogage de l'appairage (champs vides) | Amina SERRANO (dev iOS) |
 | 2026-S48.md | Document d'explication de la connexion BLE | Amina SERRANO |
-| 2026-S48.md | Reste du MVP : fichiers non encore gardés (Fragmentation, BLEConstants, apps, projet Xcode) | Amina (iOS), Lyna (macOS), Rawane (Fragmentation, BLEConstants) |
-| 2026-S50-tests.md | Tests du handshake, du canal et de la présence | Rawane OUFFA |
+| 2026-S48.md | Reste du MVP : apps iOS et macOS, projet Xcode | Amina (iOS), Lyna (macOS et projet Xcode) |
 | 2026-S50.md | Verrouillage non effectif (D6) | Lyna MEDJEDOUB |
 | 2026-S50.md | Indication « Mac probablement verrouillé » | Amina SERRANO |
-| 2026-S50.md | Trame macState | Rawane OUFFA |
-| 2026-S50.md | Red team #6 et #12 (LockGuard) | Rawane OUFFA |
-| 2026-S50.md | Red team #13 (MacWatch) | Rawane OUFFA |
 | 2026-S50.md | Red team #7 (Quitter) | Lyna MEDJEDOUB |
-| 2026-S50.md | Red team #8 et #9 (grâce de 15 s, App Nap) | Rawane OUFFA |
 | 2026-S50.md | Kit d'audit croisé J4 et grilles MASVS | Amina SERRANO |
-| 2026-S50.md | Import GitHub (PR 1) | Hajar KHETTOU |
-| 2026-S50.md | Point d'avancement et tests matériel | Hajar KHETTOU |
-| 2026-S50.md | Organisation GitHub et CODEOWNERS | Rawane OUFFA |
+| 2026-S50.md | Organisation GitHub et CODEOWNERS | Lyna MEDJEDOUB |
 | 2026-S50.md | Écarts dossier / code (prompt à compléter) | Hajar KHETTOU complète, Christina relit |
 | 2026-S50.md | Journal et préparation de la soutenance | Lyna MEDJEDOUB |
+
+### Relecture de l'architecte sécurité à ajouter
+
+Entrées touchant AvanceCore, déjà commentées par Rawane OUFFA (dev AvanceCore). Hajar KHETTOU (architecte sécurité) ajoute sa relecture dans « Relu par ».
+
+| Fichier | Entrée |
+|---|---|
+| 2026-S48.md | Fragmentation et BLEConstants (partie du « Reste du MVP ») |
+| 2026-S50-tests.md | Tests du handshake, du canal et de la présence |
+| 2026-S50.md | Trame macState |
+| 2026-S50.md | Red team #6 et #12 (LockGuard) |
+| 2026-S50.md | Red team #13 (MacWatch) |
+| 2026-S50.md | Red team #8 et #9 (grâce de 15 s, App Nap) |
 
 Les entrées de l'audit croisé J4 et de la suite du red team sont ajoutées par les personnes qui mènent ces travaux.
