@@ -28,13 +28,9 @@ Chacune commente des entrées qu'elle n'a pas produites, en priorité sur son mo
 | Fichier | Entrée | Relectrice proposée |
 |---|---|---|
 | 2026-S47.md | Plans des jalons 3, 4 et 5 | Lyna MEDJEDOUB (cheffe de projet) |
-| 2026-S48.md | Débogage de l'appairage (champs vides) | Amina SERRANO (dev iOS) |
-| 2026-S48.md | Document d'explication de la connexion BLE | Amina SERRANO |
-| 2026-S48.md | Reste du MVP : apps iOS et macOS, projet Xcode | Amina (iOS), Lyna (macOS et projet Xcode) |
+| 2026-S48.md | Reste du MVP : agent macOS et projet Xcode (l'app iOS est relue par Amina) | Lyna MEDJEDOUB |
 | 2026-S50.md | Verrouillage non effectif (D6) | Lyna MEDJEDOUB |
-| 2026-S50.md | Indication « Mac probablement verrouillé » | Amina SERRANO |
 | 2026-S50.md | Red team #7 (Quitter) | Lyna MEDJEDOUB |
-| 2026-S50.md | Kit d'audit croisé J4 et grilles MASVS | Amina SERRANO |
 | 2026-S50.md | Organisation GitHub et CODEOWNERS | Lyna MEDJEDOUB |
 | 2026-S50.md | Écarts dossier / code (prompt à compléter) | Hajar KHETTOU complète, Christina relit |
 | 2026-S50.md | Journal et préparation de la soutenance | Lyna MEDJEDOUB |
