@@ -52,9 +52,11 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func send(_ frame: Data) {
         guard let peripheral, let toPhone else { return }
-        let max = peripheral.maximumWriteValueLength(for: .withResponse)
+        // Taille d'un paquet (MTU - 3) et non 512 : chaque morceau tient en une écriture
+        // simple, sans écriture longue (Prepare/Execute Write) que l'iPhone gérait mal.
+        let max = peripheral.maximumWriteValueLength(for: .withoutResponse)
         guard let chunks = try? Fragmenter.split(frame, maxChunkSize: max) else { return }
-        journal("BLE : envoi de \(frame.count) octets en \(chunks.count) morceau(x)")
+        journal("BLE : envoi de \(frame.count) octets en \(chunks.count) morceau(x) de \(max) octets au plus")
         // CoreBluetooth met les écritures avec réponse en file, dans l'ordre.
         for chunk in chunks { peripheral.writeValue(chunk, for: toPhone, type: .withResponse) }
     }
@@ -177,7 +179,10 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        if let error { journal("BLE : écriture refusée par l'iPhone (\(error.localizedDescription))") }
+        if let error {
+            let code = (error as NSError).code
+            journal("BLE : écriture refusée par l'iPhone (code ATT \(code), \(error.localizedDescription))")
+        }
     }
 
     static func describe(_ state: CBPeripheralState) -> String {
