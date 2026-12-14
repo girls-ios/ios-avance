@@ -35,7 +35,7 @@ Copier `AvanceAgent.app` dans `/Applications` (Product > Show Build Folder in Fi
 
 ## Protocole en bref
 
-1. **Appairage** : le Mac affiche un QR (clé publique du Mac + secret de 32 octets valable 60 s, une fois). L'iPhone le scanne après Face ID. Après le handshake, les deux écrans affichent un code de 6 chiffres tiré du transcript ; le Mac n'enregistre l'iPhone que si l'utilisatrice confirme qu'ils sont identiques (60 s au plus, #25).
+1. **Appairage** : le Mac affiche un QR (clé publique du Mac + secret de 32 octets valable 60 s, une fois). L'iPhone le scanne après Face ID. Après le handshake, l'iPhone affiche un code de 6 chiffres tiré du transcript, que l'utilisatrice tape sur le Mac ; le Mac n'enregistre l'iPhone que si le code tapé est le bon (3 essais, 60 s au plus, #25).
 2. **Handshake** à chaque connexion BLE : ECDH P-256 éphémère, transcript signé par les deux clés d'identité (Secure Enclave), HKDF-SHA256, une clé AES-256 par sens. Au premier appairage, l'iPhone prouve en plus qu'il a vu le QR (HMAC avec le secret) et envoie sa clé Face ID.
 3. **Présence** : toutes les 2 s le Mac envoie un défi aléatoire chiffré, l'iPhone renvoie l'écho chiffré en moins de 1 s. 2 défis manqués : Doute. 10 s de Doute : verrouillage (`pmset displaysleepnow`), vérifié après coup. 3 réponses : retour à Présent.
 4. **Désappairage** : signé par la clé Face ID de l'iPhone (biometryCurrentSet), lié à la session en cours. Côté Mac, le désappairage local et la pause de 30 min exigent le mot de passe macOS.
