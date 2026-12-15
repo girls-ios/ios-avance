@@ -1,6 +1,6 @@
 # Grille MASVS v2 appliquée à ios-avance
 
-Auditrice : Christina LOPES · version `d79a4397` · grille préparée, **constats et sévérités validés par l'auditrice le 14 décembre 2026**.
+Auditrice : Christina LOPES · version `bfa7e5eb` · grille préparée, **constats et sévérités validés par l'auditrice le 14 décembre 2026**.
 
 Légende : **OK** = vérifié conforme · **C-xx** = constat · **Limite** = limite déjà déclarée dans le dossier · **N/A** = sans objet, avec la raison.
 

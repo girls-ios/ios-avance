@@ -2,7 +2,7 @@
 
 Audit interne de notre projet avec la grille OWASP MASVS v2 (8 domaines, 24 contrôles), en boîte blanche. Auditrice : Christina LOPES. Rendu du rapport : 15 décembre 2026.
 
-- **Version auditée** : `main` au commit `d79a4397` (étiquette `audit-j4`). Les commits suivants ne touchent que la documentation.
+- **Version auditée** : `main` au commit `bfa7e5eb` (étiquette `audit-j4`). Les commits suivants ne touchent que la documentation.
 - **Grille de travail** : [`grille-masvs.md`](grille-masvs.md). Chaque contrôle a un résultat et une preuve (`fichier:ligne`).
 - **Rapport** : onglet « Audit MASVS (J4) » du dossier sécurité, exporté en PDF.
 - **Constats** : une issue GitHub par constat (modèle « Constat d'audit J4 », label `audit J4`), avec sévérité, domaine MASVS et ID STRIDE. Un constat absent du STRIDE reçoit un nouvel ID.

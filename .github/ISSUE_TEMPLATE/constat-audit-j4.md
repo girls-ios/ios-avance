@@ -6,7 +6,7 @@ labels: ["audit J4"]
 ---
 
 **Auditrice** :
-**Version auditée** : `audit-j4` (commit d79a4397)
+**Version auditée** : `audit-j4` (commit bfa7e5eb)
 
 ## Constat
 
