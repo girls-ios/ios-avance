@@ -73,7 +73,7 @@ final class PeripheralService: NSObject, CBPeripheralManagerDelegate {
         // ancienne exécution (restauration iOS) bloquaient la connexion du Mac.
         manager.stopAdvertising()
         manager.removeAllServices()
-        journal("BLE : ajout du service Avance")
+        journal("BLE : ajout du service ProxiLock")
         let toPhone = CBMutableCharacteristic(
             type: CBUUID(string: BLEConstants.toPhoneCharacteristicUUID),
             properties: [.write], value: nil, permissions: [.writeable])
@@ -162,7 +162,7 @@ final class PeripheralService: NSObject, CBPeripheralManagerDelegate {
         switch state {
         case .poweredOn: return "allumé"
         case .poweredOff: return "éteint"
-        case .unauthorized: return "non autorisé (Réglages > Avance > Bluetooth)"
+        case .unauthorized: return "non autorisé (Réglages > ProxiLock > Bluetooth)"
         case .unsupported: return "non pris en charge"
         case .resetting: return "en réinitialisation"
         default: return "inconnu"

@@ -40,7 +40,7 @@ Légende : **OK** = vérifié conforme · **C-xx** = constat · **Limite** = lim
 | **RESILIENCE-3** Anti-analyse statique | N/A (justifié) | Code ouvert ; la sécurité repose sur les clés, pas sur le secret du code |
 | **RESILIENCE-4** Anti-analyse dynamique | N/A (justifié) | Même raison |
 | **PRIVACY-1** Accès minimal | OK · C-06 | Bluetooth, caméra (QR), Face ID ; aucune localisation, aucun réseau |
-| **PRIVACY-2** Pas d'identification | Limite | UUID de service fixe : révèle « un utilisateur d'Avance », pas l'appareil (I1, `BLEConstants.swift`) |
+| **PRIVACY-2** Pas d'identification | Limite | UUID de service fixe : révèle « un utilisateur de ProxiLock », pas l'appareil (I1, `BLEConstants.swift`) |
 | **PRIVACY-3** Transparence | OK | Textes d'usage Bluetooth, caméra, Face ID ; journal visible à l'écran |
 | **PRIVACY-4** Contrôle | OK | Le désappairage efface les clés des deux côtés |
 
