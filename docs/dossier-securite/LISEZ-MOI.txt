@@ -1,0 +1,22 @@
+Dossier sécurité · ProxiLock (Projet M2, dépôt ios-avance) · état au 15 décembre 2026
+Équipe : Rawane OUFFA, Amina SERRANO, Lyna MEDJEDOUB, Hajar KHETTOU, Christina LOPES
+Code : https://github.com/girls-ios/ios-avance (branche main)
+
+01 Dossier STRIDE (J1)          modèle de menaces, tel que rendu au jalon 1
+02 Matrice menaces - tests      exigence, test, domaine MASVS et statut de chaque menace
+03 Architecture et crypto (J2)  choix techniques, tels que rendus au jalon 2
+04 État final (code rendu)      écarts entre J1/J2 et le code final, reports v2, limites assumées
+05 Plan MVP (J3)                périmètre, modules, plan de tests, règles de revue
+06 Tests matériel (J3)          protocoles des tests sur iPhone et Mac
+07 Red team (J3)                attaque interne du MVP : constats et correctifs
+08 Plan audit (J4)              méthode de l'audit croisé MASVS
+08b Audit MASVS (J4)            rapport d'audit : 24 contrôles MASVS v2, constats et correctifs
+09 Plan soutenance (J5)         scénario de démo et préparation de l'oral
+
+Journal des prompts commenté : docs/journal-prompts/ dans le dépôt.
+Guide d'utilisation : docs/guide-utilisation.md dans le dépôt.
+
+Nom : l'application s'appelait « Avance » pendant le développement. Elle a été
+renommée ProxiLock le 15 décembre 2026 (nom affiché et documents). Les noms
+techniques cités dans ce dossier (AvanceCore, AvanceAgent, fr.m2.avance.*,
+libellés « ios-avance v1 ») sont restés identiques.
