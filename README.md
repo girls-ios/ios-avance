@@ -19,6 +19,7 @@ Le pire cas visé est un verrouillage manqué, jamais un déverrouillage.
 | `Apps/macOS/` | Agent macOS ProxiLock Agent (fenêtre + barre de menus, icône dans `Sources/Assets.xcassets`) : central BLE, défi toutes les 2 s, verrouillage, contrôles des réglages, QR, pause |
 | `Apps/macOS/LaunchAgent/` + `scripts/` | LaunchAgent utilisateur avec relance automatique (D3) |
 | `project.yml` | Secours XcodeGen si le `.xcodeproj` ne s'ouvre pas |
+| `docs/dossier-securite/` | Dossier de sécurité ProxiLock au 15 décembre 2026 : un PDF par partie (STRIDE, matrice, J2, état final, J3, red team, audit J4, soutenance), LISEZ-MOI et le zip complet |
 | `docs/guide-utilisation.md` | Guide d'utilisation : installation, appairage, états, pause, dépannage |
 | `docs/journal-prompts/` | Journal des prompts IA (livrable obligatoire) |
 
