@@ -74,7 +74,7 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     private func scanIfNeeded() {
         guard wantsRunning, manager.state == .poweredOn, peripheral == nil else { return }
         manager.scanForPeripherals(withServices: [serviceUUID], options: nil)
-        journal("BLE : recherche d'un iPhone Avance…")
+        journal("BLE : recherche d'un iPhone ProxiLock…")
     }
 
     // MARK: - CBCentralManagerDelegate
@@ -147,7 +147,7 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
-            journal("BLE : service Avance absent (\(error?.localizedDescription ?? "aucun service")), déconnexion")
+            journal("BLE : service ProxiLock absent (\(error?.localizedDescription ?? "aucun service")), déconnexion")
             manager.cancelPeripheralConnection(peripheral)
             return
         }

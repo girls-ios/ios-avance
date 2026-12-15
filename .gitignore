@@ -61,7 +61,7 @@ fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
 
-# Projet Avance
+# Projet ProxiLock (ex-Avance)
 .DS_Store
 .swiftpm/
 DerivedData/

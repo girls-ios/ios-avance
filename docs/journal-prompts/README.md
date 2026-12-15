@@ -11,6 +11,7 @@ Livrable obligatoire du projet : chaque usage d'IA a une entrée, et une personn
 | S49 (30 nov. au 6 déc.) | aucun | Aucun usage d'IA enregistré cette semaine (_à confirmer par l'équipe_) |
 | S50 (7 au 13 déc.) | [2026-S50.md](2026-S50.md) | Verrouillage D6, trame macState, import GitHub, point d'avancement, CODEOWNERS, red team J3, kit d'audit J4, préparation de la soutenance |
 | S50 (7 au 13 déc.) | [2026-S50-tests.md](2026-S50-tests.md) | Tests unitaires du handshake, du canal et de la présence |
+| S51 (14 au 20 déc.) | [2026-S51.md](2026-S51.md) | Nouveau nom ProxiLock, icône, guide d'utilisation |
 
 Une semaine suivante a son propre fichier `AAAA-Sxx.md`. Une PR qui a servi d'une IA ajoute son entrée dans la même PR (voir le modèle de PR).
 
