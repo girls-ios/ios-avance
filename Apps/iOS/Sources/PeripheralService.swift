@@ -73,7 +73,7 @@ final class PeripheralService: NSObject, CBPeripheralManagerDelegate {
         // ancienne exécution (restauration iOS) bloquaient la connexion du Mac.
         manager.stopAdvertising()
         manager.removeAllServices()
-        journal("BLE : ajout du service Avance")
+        journal("BLE : ajout du service ProxiLock")
         let toPhone = CBMutableCharacteristic(
             type: CBUUID(string: BLEConstants.toPhoneCharacteristicUUID),
             properties: [.write], value: nil, permissions: [.writeable])
@@ -162,7 +162,7 @@ final class PeripheralService: NSObject, CBPeripheralManagerDelegate {
         switch state {
         case .poweredOn: return "allumé"
         case .poweredOff: return "éteint"
-        case .unauthorized: return "non autorisé (Réglages > Avance > Bluetooth)"
+        case .unauthorized: return "non autorisé (Réglages > ProxiLock > Bluetooth)"
         case .unsupported: return "non pris en charge"
         case .resetting: return "en réinitialisation"
         default: return "inconnu"
@@ -175,22 +175,41 @@ final class PeripheralService: NSObject, CBPeripheralManagerDelegate {
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         guard let first = requests.first else { return }
+        // Toutes les requêtes d'un appel forment UNE écriture : on ne répond qu'à la première.
         for request in requests {
-            guard request.characteristic.uuid.uuidString == BLEConstants.toPhoneCharacteristicUUID,
-                  request.central.identifier == central?.identifier,
-                  let value = request.value else {
-                journal("BLE : écriture refusée (Mac non abonné ou mauvaise caractéristique)")
+            guard request.characteristic.uuid.uuidString == BLEConstants.toPhoneCharacteristicUUID else {
+                journal("BLE : écriture refusée (mauvaise caractéristique)")
                 peripheral.respond(to: first, withResult: .writeNotPermitted)
                 return
             }
-            do {
-                if let frame = try reassembler.append(value) { onFrame?(frame) }
-            } catch {
-                journal("BLE : morceau invalide (\(error))")
-                peripheral.respond(to: first, withResult: .invalidAttributeValueLength)
+            guard request.central.identifier == central?.identifier else {
+                journal("BLE : écriture refusée (Mac non abonné)")
+                peripheral.respond(to: first, withResult: .writeNotPermitted)
                 return
             }
         }
+        // Écriture longue : plusieurs segments avec leur décalage, à recoller.
+        let chunk: Data
+        do {
+            chunk = try LongWrite.combine(requests.map { (offset: $0.offset, value: $0.value ?? Data()) })
+        } catch {
+            journal("BLE : écriture mal formée (\(requests.count) segment(s), \(error))")
+            peripheral.respond(to: first, withResult: .invalidOffset)
+            return
+        }
+        // On répond tout de suite : le traitement de la trame (signatures Secure Enclave,
+        // Face ID) ne doit pas retarder la réponse ATT, sinon le Mac reçoit une erreur.
         peripheral.respond(to: first, withResult: .success)
+        let frame: Data?
+        do {
+            frame = try reassembler.append(chunk)
+        } catch {
+            journal("BLE : morceau invalide ignoré (\(chunk.count) octets, \(error))")
+            return
+        }
+        if requests.count > 1 { journal("BLE : écriture longue recollée (\(requests.count) segments, \(chunk.count) octets)") }
+        if let frame {
+            DispatchQueue.main.async { [weak self] in self?.onFrame?(frame) }
+        }
     }
 }

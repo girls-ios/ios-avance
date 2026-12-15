@@ -52,9 +52,11 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func send(_ frame: Data) {
         guard let peripheral, let toPhone else { return }
-        let max = peripheral.maximumWriteValueLength(for: .withResponse)
+        // Taille d'un paquet (MTU - 3) et non 512 : chaque morceau tient en une écriture
+        // simple, sans écriture longue (Prepare/Execute Write) que l'iPhone gérait mal.
+        let max = peripheral.maximumWriteValueLength(for: .withoutResponse)
         guard let chunks = try? Fragmenter.split(frame, maxChunkSize: max) else { return }
-        journal("BLE : envoi de \(frame.count) octets en \(chunks.count) morceau(x)")
+        journal("BLE : envoi de \(frame.count) octets en \(chunks.count) morceau(x) de \(max) octets au plus")
         // CoreBluetooth met les écritures avec réponse en file, dans l'ordre.
         for chunk in chunks { peripheral.writeValue(chunk, for: toPhone, type: .withResponse) }
     }
@@ -72,7 +74,7 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     private func scanIfNeeded() {
         guard wantsRunning, manager.state == .poweredOn, peripheral == nil else { return }
         manager.scanForPeripherals(withServices: [serviceUUID], options: nil)
-        journal("BLE : recherche d'un iPhone Avance…")
+        journal("BLE : recherche d'un iPhone ProxiLock…")
     }
 
     // MARK: - CBCentralManagerDelegate
@@ -89,7 +91,16 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
-        if let until = ignoredUntil[peripheral.identifier], until > Date() { return }
+        if let until = ignoredUntil[peripheral.identifier], until > Date() {
+            // macOS ne signale un périphérique qu'une fois par recherche : on relance la
+            // recherche à la fin de la pause, sinon il ne serait plus jamais retrouvé.
+            DispatchQueue.main.asyncAfter(deadline: .now() + until.timeIntervalSinceNow + 0.1) { [weak self] in
+                guard let self, self.peripheral == nil, self.wantsRunning else { return }
+                self.manager.stopScan()
+                self.scanIfNeeded()
+            }
+            return
+        }
         guard self.peripheral == nil else { return }
         journal("BLE : iPhone trouvé (RSSI \(RSSI.intValue) dBm), connexion…")
         central.stopScan()
@@ -136,7 +147,7 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
-            journal("BLE : service Avance absent (\(error?.localizedDescription ?? "aucun service")), déconnexion")
+            journal("BLE : service ProxiLock absent (\(error?.localizedDescription ?? "aucun service")), déconnexion")
             manager.cancelPeripheralConnection(peripheral)
             return
         }
@@ -177,7 +188,28 @@ final class CentralService: NSObject, CBCentralManagerDelegate, CBPeripheralDele
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        if let error { journal("BLE : écriture refusée par l'iPhone (\(error.localizedDescription))") }
+        guard let error else { return }
+        let code = (error as NSError).code
+        journal("BLE : écriture refusée par l'iPhone (code ATT \(code), \(error.localizedDescription))")
+        // Cas typique : le Mac s'est connecté au service restauré par iOS au lancement de
+        // l'app, avant que l'iPhone ne recrée le sien (scan du QR). Sans nouvel essai, le
+        // handshake ne repartait jamais et le QR expirait. On coupe et on se reconnecte
+        // dès que l'iPhone annonce son nouveau service.
+        reconnect(peripheral, reason: "écriture refusée")
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        // L'iPhone a retiré ou recréé son service : la caractéristique en cache n'est plus valide.
+        guard invalidatedServices.contains(where: { $0.uuid == serviceUUID }) else { return }
+        reconnect(peripheral, reason: "service de l'iPhone modifié")
+    }
+
+    /// Coupe la connexion et relance la recherche ; le handshake repart à la prochaine connexion.
+    /// Le périphérique est ignoré 2 s pour ne pas boucler s'il refuse encore.
+    private func reconnect(_ peripheral: CBPeripheral, reason: String) {
+        guard self.peripheral === peripheral else { return }
+        journal("BLE : \(reason), reconnexion")
+        dropCurrent(ignoreFor: 2)
     }
 
     static func describe(_ state: CBPeripheralState) -> String {

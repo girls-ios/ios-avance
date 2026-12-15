@@ -14,6 +14,10 @@ final class AgentModel: ObservableObject {
     @Published private(set) var isSecured = false
     @Published private(set) var lastRSSI: Int?
     @Published private(set) var qrString: String?
+    /// [S4] #25 : vrai pendant qu'on attend le code affiché sur l'iPhone, tapé sur le Mac.
+    @Published private(set) var isAwaitingPairingCode = false
+    /// Message après un code faux (essais restants).
+    @Published private(set) var pairingCodeError: String?
     @Published private(set) var warnings: [String] = []
     @Published private(set) var hardwareBacked = IdentityKeys.hasSecureEnclave
 
@@ -29,6 +33,8 @@ final class AgentModel: ObservableObject {
     private var identity: IdentitySigner?
     private var phone: PairedPhone?
     private var offer: PairingOffer?
+    private var pendingPairing: PendingPairing?
+    private var pendingTimer: Timer?
     private var handshake: MacHandshake?
     private var channel: SecureChannel?
     private var machine: PresenceMachine?
@@ -55,12 +61,22 @@ final class AgentModel: ObservableObject {
             identity = try IdentityKeys.loadOrCreate(account: Account.identity, protection: .identity)
         } catch {
             warnings.append("Clé d'identité du Mac impossible à créer : \(error.localizedDescription)")
+            journal("Avertissement : clé d'identité du Mac impossible à créer (\(error.localizedDescription))")
         }
         if let id = try? PeerKeys.load(account: Account.phoneIdentity),
            let bio = try? PeerKeys.load(account: Account.phoneBiometric) {
             phone = PairedPhone(identityKey: id, biometricKey: bio)
         }
         isPaired = phone != nil
+        // [I5] Audit J4, C-05 et C-04 : ces deux cas affaiblissent la protection des clés, on les montre.
+        if !IdentityKeys.hasSecureEnclave {
+            warnings.append("Pas de Secure Enclave sur ce Mac : la clé d'identité est logicielle, stockée dans le trousseau.")
+            journal("Avertissement : pas de Secure Enclave, clé d'identité logicielle dans le trousseau (C-05)")
+        }
+        if KeychainStore.usesLegacyKeychain {
+            warnings.append("Trousseau historique utilisé (app non signée ?) : d'autres programmes de la session peuvent demander l'accès aux clés.")
+            journal("Avertissement : trousseau historique utilisé, d'autres programmes peuvent demander l'accès aux clés (C-04)")
+        }
         journal("Démarrage : clé du Mac \(IdentityKeys.hasSecureEnclave ? "en Secure Enclave" : "logicielle"), \(isPaired ? "iPhone déjà appairé" : "aucun iPhone appairé")")
 
         observeScreenLock()
@@ -94,12 +110,72 @@ final class AgentModel: ObservableObject {
         if !isPaired { ble.stop() }
     }
 
+    /// [S4] #25 : rien n'est enregistré tant que l'utilisatrice n'a pas confirmé que le code
+    /// du Mac est celui de son iPhone. Sans réponse en 60 s, l'appairage est abandonné.
+    private func awaitConfirmation(_ newPhone: PairedPhone, transcriptHash: Data) {
+        let pending = PendingPairing(phone: newPhone, transcriptHash: transcriptHash, clock: clock)
+        pendingPairing = pending
+        isAwaitingPairingCode = true
+        pairingCodeError = nil
+        qrString = nil
+        qrTimer?.invalidate()
+        journal("Appairage : en attente du code de l'iPhone, à taper sur le Mac")
+        pendingTimer?.invalidate()
+        pendingTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, let pending = self.pendingPairing, pending.isExpired else { return }
+            journal("Appairage : pas de code en 60 s, abandonné")
+            self.rejectPairing()
+        }
+    }
+
+    /// Code tapé sur le Mac. Bon code : l'iPhone est enregistré. Faux : nouvel essai,
+    /// jusqu'à 3 ; ensuite (ou délai dépassé) l'appairage est abandonné.
+    func submitPairingCode(_ entered: String) {
+        guard let pending = pendingPairing else { return }
+        do {
+            let phone = try pending.confirm(enteredCode: entered)
+            clearPendingPairing()
+            savePairing(phone)
+        } catch PairingError.codeMismatch where !pending.isCancelled {
+            journal("Appairage : code faux")
+            pairingCodeError = "Code faux. Recopiez le code affiché sur l'iPhone."
+        } catch {
+            journal("Appairage : code refusé (\(error)), iPhone non enregistré")
+            clearPendingPairing()
+            dropPairingSession()
+        }
+    }
+
+    /// Bouton « Annuler », ou délai dépassé : l'iPhone qui a répondu est écarté.
+    func rejectPairing() {
+        guard let pending = pendingPairing else { return }
+        pending.reject()
+        clearPendingPairing()
+        journal("Appairage : refusé, iPhone non enregistré")
+        dropPairingSession()
+    }
+
+    private func clearPendingPairing() {
+        pendingPairing = nil
+        isAwaitingPairingCode = false
+        pairingCodeError = nil
+        pendingTimer?.invalidate()
+        pendingTimer = nil
+    }
+
+    private func dropPairingSession() {
+        endSession()
+        ble.dropCurrent(ignoreFor: 30)
+        cancelPairing()
+    }
+
     private func savePairing(_ newPhone: PairedPhone) {
         do {
             try PeerKeys.save(newPhone.identityKey, account: Account.phoneIdentity)
             try PeerKeys.save(newPhone.biometricKey, account: Account.phoneBiometric)
         } catch {
             warnings.append("Appairage non enregistré : \(error.localizedDescription)")
+            journal("Avertissement : appairage non enregistré (\(error.localizedDescription))")
         }
         phone = newPhone
         isPaired = true
@@ -145,6 +221,10 @@ final class AgentModel: ObservableObject {
 
     private func connectionLost() {
         isConnected = false
+        if pendingPairing != nil {
+            journal("Appairage : lien perdu avant confirmation")
+            rejectPairing()
+        }
         endSession()
         if tracker.cancel() { record(.challengeMissed) }
     }
@@ -192,7 +272,7 @@ final class AgentModel: ObservableObject {
             ble.send(result.finish.encoded())
             // L'iPhone vient de se reconnecter : il apprend tout de suite l'état réel de la session.
             sendMacState(ScreenLocker.isSessionLocked() ? .locked : .unlocked)
-            if let newPhone = result.newlyPaired { savePairing(newPhone) }
+            if let newPhone = result.newlyPaired { awaitConfirmation(newPhone, transcriptHash: result.keys.transcriptHash) }
         } catch {
             // Imposteur, mauvaise clé, QR expiré ou déjà utilisé : on coupe et on cherche ailleurs.
             journal("Handshake : refusé (\(error)), iPhone ignoré 30 s")
@@ -380,12 +460,24 @@ final class AgentModel: ObservableObject {
 
     // MARK: - Pause et désappairage locaux (mot de passe macOS)
 
+    /// Durées de pause proposées, en minutes. Jamais plus de 30 [D1] (la machine borne aussi).
+    static let pauseChoices = [5, 10, 15, 25, 30]
+
     /// [D1] Pause de 30 min au plus, après authentification de l'utilisateur du Mac.
-    func pause() {
-        authenticate(reason: "suspendre le verrouillage automatique pendant 30 minutes") { [weak self] in
+    func pause(minutes: Int = 30) {
+        let duration = min(TimeInterval(minutes) * 60, config.maxPause)
+        authenticate(reason: "suspendre le verrouillage automatique pendant \(minutes) minutes") { [weak self] in
             guard let self else { return }
-            self.record(.pause(self.config.maxPause))
+            journal("Pause demandée : \(minutes) min")
+            self.record(.pause(duration))
         }
+    }
+
+    /// Arrête la pause tout de suite. Sens sûr (la protection reprend) : pas d'authentification.
+    func resumeProtection() {
+        guard case .paused = presence else { return }
+        journal("Pause arrêtée par l'utilisateur : la protection reprend")
+        record(.resume)
     }
 
     func unpairLocally() {
@@ -422,7 +514,12 @@ final class AgentModel: ObservableObject {
             case .off:
                 found.append("Aucun mot de passe n'est exigé après la veille : le verrouillage serait sans effet (D6).")
             case .unknown:
-                found.append("Impossible de lire le réglage du mot de passe après veille (D6).")
+                // Récent macOS : `sysadminctl -screenLock status` ne répond plus rien sans
+                // session administrateur interactive. Pas d'avertissement : LockGuard vérifie de
+                // toute façon que la session est vraiment verrouillée après chaque verrouillage (D6).
+                DispatchQueue.main.async {
+                    journal("Contrôle D6 : réglage du mot de passe illisible sur ce macOS, à vérifier dans Réglages > Écran verrouillé (« Immédiatement »)")
+                }
             }
             if ScreenLocker.idleLockEnabled() == false {
                 found.append("Aucun verrouillage par inactivité : activez la veille de l'écran ou l'économiseur (S5).")
