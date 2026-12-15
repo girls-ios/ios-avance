@@ -16,12 +16,15 @@ S3 : la détection de mouvement est retirée. Il reste le délai de réponse et 
 ## Limite ajoutée par l'audit J4 (D4, #26)
 Un appareil BLE à portée qui s'abonne au service de l'iPhone coupe la session en cours : le Mac se verrouille. L'échec va du côté sûr ; le correctif (garder le canal tant que le nouvel appareil n'a pas réussi son handshake) est reporté après la soutenance.
 
+
 ## Autres points
 - L'en-tête complet des trames est authentifié, ce qui est plus large que prévu en J2.
 - Le renouvellement des clés toutes les 15 min est reporté après le MVP.
 - L'effacement en mémoire des clés temporaires n'est pas garanti par Swift.
 - App Nap (E7, #9) : désactivé dans le code (PR 16) ; verrouillage mesuré entre 11 et 12 s sur trois départs le 14/12 ; non vérifié après une longue période fenêtre fermée.
 - Avertissements de l'agent (C-04, C-05, D6, S5) : retirés de la fenêtre (PR 40, 41) pour la démo, ils restent dans le journal de l'agent.
+- Faux périphérique BLE (#43, audit J4 de RobAir) : le Mac peut retomber sur un appareil qui annonce notre UUID sans répondre ; échec du côté sûr (verrouillage), correctif après la soutenance.
+- RSSI périmé (#44, audit J4 de RobAir) : la dernière mesure n'est jamais effacée et un RSSI absent compte comme un succès ; le défi en moins de 1 s reste actif, correctif après la soutenance.
 
 ## Verrouillage par une API privée (D6)
 J1 et J2 excluent les API privées. Pour verrouiller, l'agent appelle `SACLockScreenImmediate` (login.framework, la fonction de ⌃⌘Q), chargée par `dlopen`, puis `pmset displaysleepnow` en repli : avec `pmset` seul, l'écran se mettait en veille sans verrouiller la session. Risque assumé : l'API n'est pas documentée et peut changer avec macOS. Parade : LockGuard vérifie l'état réel de la session et relance le verrouillage toutes les 3 s jusqu'à ce qu'il prenne, avec une alerte à 6 s.
