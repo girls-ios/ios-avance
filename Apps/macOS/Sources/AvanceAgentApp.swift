@@ -15,7 +15,7 @@ struct AvanceAgentApp: App {
     @StateObject private var log = EventLog.shared
 
     var body: some Scene {
-        Window("Avance Agent", id: "main") {
+        Window("ProxiLock Agent", id: "main") {
             MainView()
                 .environmentObject(model)
                 .environmentObject(log)
@@ -203,7 +203,7 @@ private struct StatusHeader: View {
                             SignalPill(rssi: rssi)
                         }
                     } else {
-                        Text("Affichez un QR et scannez-le avec l'app Avance sur l'iPhone.")
+                        Text("Affichez un QR et scannez-le avec l'app ProxiLock sur l'iPhone.")
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.75))
                             .fixedSize(horizontal: false, vertical: true)
@@ -388,7 +388,7 @@ struct PairingPanel: View {
                 PairingCodeEntry()
                     .transition(.scale(scale: 0.95).combined(with: .opacity))
             } else if let qr = model.qrString, let image = Self.qrImage(qr) {
-                Text("Scannez ce code avec l'app Avance sur l'iPhone")
+                Text("Scannez ce code avec l'app ProxiLock sur l'iPhone")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
@@ -559,7 +559,7 @@ final class AgentAppDelegate: NSObject, NSApplicationDelegate {
         let context = LAContext()
         context.evaluatePolicy(
             .deviceOwnerAuthentication,
-            localizedReason: "quitter l'agent Avance (le Mac ne sera plus verrouillé automatiquement)"
+            localizedReason: "quitter l'agent ProxiLock (le Mac ne sera plus verrouillé automatiquement)"
         ) { ok, _ in
             DispatchQueue.main.async {
                 guard ok else {
@@ -583,7 +583,7 @@ struct MenuContent: View {
         Text(model.stateText)
         if model.isPaired { Text(model.connectionText) }
         Divider()
-        Button("Ouvrir la fenêtre Avance") {
+        Button("Ouvrir la fenêtre ProxiLock") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
