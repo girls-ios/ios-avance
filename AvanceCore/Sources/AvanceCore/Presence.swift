@@ -50,6 +50,9 @@ public enum PresenceEvent: Equatable, Sendable {
     case screenUnlockedByUser
     /// Pause demandée après authentification macOS. Bornée à maxPause.
     case pause(TimeInterval)
+    /// L'utilisateur arrête la pause avant l'échéance. Sens sûr : aucune authentification.
+    /// Même sortie qu'une fin de pause normale (Doute), sans verrouillage immédiat.
+    case resume
 }
 
 public struct PresenceMachine {
@@ -82,6 +85,9 @@ public struct PresenceMachine {
             let bounded = min(max(duration, 0), config.maxPause)
             state = .paused(until: now + bounded)
 
+        case (.paused, .resume):
+            enterDoubt(lockAt: now + config.doubtDuration)
+
         case (_, .challengeAnswered(let rssi)):
             if let rssi, rssi < config.minimumRSSI {
                 recordMiss(now: now)
@@ -90,7 +96,7 @@ public struct PresenceMachine {
             }
         case (_, .challengeMissed):
             recordMiss(now: now)
-        case (_, .tick), (_, .screenUnlockedByUser):
+        case (_, .tick), (_, .screenUnlockedByUser), (_, .resume):
             break
         }
 

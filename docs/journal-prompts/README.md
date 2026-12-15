@@ -11,6 +11,7 @@ Livrable obligatoire du projet : chaque usage d'IA a une entrée, et une personn
 | S49 (30 nov. au 6 déc.) | aucun | Aucun usage d'IA enregistré cette semaine (_à confirmer par l'équipe_) |
 | S50 (7 au 13 déc.) | [2026-S50.md](2026-S50.md) | Verrouillage D6, trame macState, import GitHub, point d'avancement, CODEOWNERS, red team J3, kit d'audit J4, préparation de la soutenance |
 | S50 (7 au 13 déc.) | [2026-S50-tests.md](2026-S50-tests.md) | Tests unitaires du handshake, du canal et de la présence |
+| S51 (14 au 20 déc.) | [2026-S51.md](2026-S51.md) | Nouveau nom ProxiLock, icône, guide d'utilisation |
 
 Une semaine suivante a son propre fichier `AAAA-Sxx.md`. Une PR qui a servi d'une IA ajoute son entrée dans la même PR (voir le modèle de PR).
 
@@ -28,13 +29,9 @@ Chacune commente des entrées qu'elle n'a pas produites, en priorité sur son mo
 | Fichier | Entrée | Relectrice proposée |
 |---|---|---|
 | 2026-S47.md | Plans des jalons 3, 4 et 5 | Lyna MEDJEDOUB (cheffe de projet) |
-| 2026-S48.md | Débogage de l'appairage (champs vides) | Amina SERRANO (dev iOS) |
-| 2026-S48.md | Document d'explication de la connexion BLE | Amina SERRANO |
-| 2026-S48.md | Reste du MVP : apps iOS et macOS, projet Xcode | Amina (iOS), Lyna (macOS et projet Xcode) |
+| 2026-S48.md | Reste du MVP : agent macOS et projet Xcode (l'app iOS est relue par Amina) | Lyna MEDJEDOUB |
 | 2026-S50.md | Verrouillage non effectif (D6) | Lyna MEDJEDOUB |
-| 2026-S50.md | Indication « Mac probablement verrouillé » | Amina SERRANO |
 | 2026-S50.md | Red team #7 (Quitter) | Lyna MEDJEDOUB |
-| 2026-S50.md | Kit d'audit croisé J4 et grilles MASVS | Amina SERRANO |
 | 2026-S50.md | Organisation GitHub et CODEOWNERS | Lyna MEDJEDOUB |
 | 2026-S50.md | Écarts dossier / code (prompt à compléter) | Hajar KHETTOU complète, Christina relit |
 | 2026-S50.md | Journal et préparation de la soutenance | Lyna MEDJEDOUB |
