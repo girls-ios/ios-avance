@@ -45,7 +45,7 @@ struct ContentView: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            .navigationTitle("Avance")
+            .navigationTitle("ProxiLock")
             .toolbarBackground(.hidden, for: .navigationBar)
             .sensoryFeedback(.success, trigger: model.status) { _, new in new == .secured }
             .sheet(isPresented: $showScanner) {

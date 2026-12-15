@@ -66,7 +66,7 @@ final class PhoneModel: ObservableObject {
             payload = try PairingPayload(qrString: qrString)
         } catch {
             journal("Appairage : QR refusé (\(error))")
-            errorMessage = "Ce QR n'est pas un QR d'appairage Avance."
+            errorMessage = "Ce QR n'est pas un QR d'appairage ProxiLock."
             return
         }
         journal("Appairage : QR lu, demande Face ID")
