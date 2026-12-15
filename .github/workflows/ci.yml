@@ -5,11 +5,18 @@ on:
   push:
     branches: [main]
 
+# Droits minimaux du jeton GITHUB_TOKEN : lecture seule (#45).
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      # Épinglé par SHA (v4.4.0) : une étiquette peut être déplacée, un SHA non (#45).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: swift test
         run: swift test --package-path AvanceCore
